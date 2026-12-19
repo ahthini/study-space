@@ -93,9 +93,13 @@ function offerOptions(today,assigned,queue){
  if(done.length!==1||assigned.some(x=>x.date===today)||profile.skip===today||profile.modules.some(m=>profile.dates[m]===today)||profile.off.includes(today))return
  const next=assigned[0]
  if(!next||profile.modules.some(m=>m!==next.m&&Date.parse(profile.dates[m])-Date.parse(today)===86400000))return
- const now=new Date(),minute=Math.ceil((now.getHours()*60+now.getMinutes()+1)/15)*15
+ const now=new Date()
+ let minute=Math.ceil((now.getHours()*60+now.getMinutes()+1)/15)*15
+ const used=done[0].slice(11)
+ if(used!=='extra'&&Math.abs(mins(used)-minute)<60)minute=mins(used)+60
  if(minute>22*60)return
  const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
+ if(!fits(profile,next,today,time,assigned))return
  area.insertAdjacentHTML('beforeend','<p>Energy for one more? '+esc(next.title)+' at '+time+' will move later sessions forward where exam rules allow.</p><button id=more>Yes, add it</button> <button id=rest>No, rest</button>')
  $('rest').onclick=()=>{profile.skip=today;save();render()}
  $('more').onclick=()=>{
@@ -106,10 +110,8 @@ function offerOptions(today,assigned,queue){
  const i=left.findIndex(x=>s.date<profile.dates[x.m]&&(!eve.length||eve.includes(x.m)))
  if(i>=0)out.push({...s,id:left.splice(i,1)[0].id})
  }
- if(left.length||queue.length){
- profile.original=null
- profile.overrides={...profile.overrides,[today]:[time]}
- }else profile.original=out
+ if(left.length){notify('Pip could not move the plan safely. Use Adjust workload.');return}
+ profile.original=out
  save();render()
  }
 }

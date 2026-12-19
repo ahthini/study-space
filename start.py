@@ -58,7 +58,20 @@ def merge(delta):
 
 def tail_ip():
     exe=shutil.which('tailscale') or ('/Applications/Tailscale.app/Contents/MacOS/Tailscale' if sys.platform=='darwin' else r'C:\Program Files\Tailscale\tailscale.exe')
-    ip=subprocess.check_output([exe,'ip','-4'],timeout=6,stderr=subprocess.DEVNULL,text=True).strip().splitlines()[0]
+    try:
+        ip=subprocess.check_output([exe,'ip','-4'],timeout=6,stderr=subprocess.DEVNULL,text=True).strip().splitlines()[0]
+        ip=str(ipaddress.IPv4Address(ip))
+    except (OSError,ValueError,IndexError,subprocess.SubprocessError):
+        # Login agents may lack access to the menu app's preferences.
+        # Only use a previously verified address on a live Mac tunnel.
+        if sys.platform!='darwin':raise
+        ip=(HOME/'tailscale-ip').read_text().strip()
+        interfaces=subprocess.check_output(['/sbin/ifconfig'],text=True,timeout=4)
+        tunnel=False
+        for line in interfaces.splitlines():
+            if line and not line[0].isspace():tunnel=line.startswith('utun')
+            if tunnel and line.split()[:2]==['inet',ip]:break
+        else:raise ValueError()
     if ipaddress.ip_address(ip) not in ipaddress.ip_network('100.64.0.0/10'):raise ValueError()
     return ip
 
@@ -147,6 +160,7 @@ class App(SimpleHTTPRequestHandler):
             f=HOME/'materials'/Path(path).name
             if not f.is_file() or f.is_symlink():return self.send_error(404)
             self.send_response(200);self.send_header('Content-Type','application/pdf')
+            self.send_header('X-Content-Type-Options','nosniff')
             self.send_header('Content-Length',str(f.stat().st_size));self.end_headers()
             return f.open('rb')
         f=Path(self.translate_path(self.path)).resolve()
@@ -160,7 +174,15 @@ class App(SimpleHTTPRequestHandler):
             n=int(self.headers.get('Content-Length',0))
             if not 0<n<=12000000:return self.send_error(413)
             data=json.loads(self.rfile.read(n))
-            if self.path=='/updates':out={'available':(HOME/'available').exists()}
+            if self.path=='/paper':
+                blob=base64.b64decode(data['content'],validate=True)
+                if len(blob)>8000000 or not blob.startswith(b'%PDF-'):return self.send_error(400)
+                folder=HOME/'materials'
+                folder.mkdir(mode=0o700,exist_ok=True)
+                name=secrets.token_hex(16)+'.pdf'
+                with (folder/name).open('xb') as file:file.write(blob)
+                out={'url':'materials/'+name}
+            elif self.path=='/updates':out={'available':(HOME/'available').exists()}
             elif self.path=='/ask':out=tutor(data)
             elif self.path=='/sync':out=merge(data)
             elif self.path=='/pair' and self.server.host==HOST:

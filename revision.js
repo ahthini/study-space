@@ -1,0 +1,179 @@
+// All dates are local calendar days, including when studying across midnight.
+const dayNo=d=>Date.parse(d)/86400000
+const weekName=(m,r)=>'Week '+(r+(m===1?0:1))
+function panel(title,content){
+ const box=$('revision')
+ box.innerHTML='<header><h2>'+esc(title)+'</h2><button data-close>Close</button></header>'+content
+ if(!box.open)box.showModal()
+ box.scrollTop=0
+ return box
+}
+function recap(m,r=-1){
+ const list=revisionData.summaries[m]
+ const html=list.map(([title,idea,rule,detail,q,a],i)=>r>=0&&i!==r?'':`
+ <article><em>${weekName(m,i)}</em><h3>${esc(title)}</h3><p>${esc(idea)}</p><p><b>${esc(rule)}</b></p>
+ ${r<0?'<button data-week="'+i+'">Review '+weekName(m,i)+'</button>':
+ '<p>'+esc(detail)+'</p><details><summary>'+esc(q)+'</summary>'+esc(a)+'</details><button id=fullBook>Open full guide</button>'}</article>`).join('')
+ const box=panel(names[m]+' · Exam day recap',`<p>${pretty(profile.dates[m])} · ${esc(profile.examTimes?.[m]||'')} ${m===2?' · Covers weeks 1–9':''}</p>
+ <select aria-label="Recap week" id=scanWeek><option value="-1">All weeks · quick scan</option>${list.map(([title],i)=>'<option value="'+i+'">'+weekName(m,i)+' · '+esc(title)+'</option>').join('')}</select>
+ ${html}${r>=0?'<button data-week="-1">All weeks</button> '+(r?'<button data-week="'+(r-1)+'">Previous</button> ':'')+(r+1<list.length?'<button data-week="'+(r+1)+'">Next week →</button>':''):''}`)
+ $('scanWeek').value=r
+ $('scanWeek').onchange=e=>recap(m,+e.target.value)
+ box.querySelectorAll('[data-week]').forEach(b=>b.onclick=()=>recap(m,+b.dataset.week))
+ if(r>=0)$('fullBook').onclick=()=>{box.close();document.querySelector('[data-open="'+m+'-'+r+'"]').click()}
+}
+function recalls(){
+ return Object.keys(ls).filter(k=>k.startsWith('@bite/')||k.startsWith('recall53/')).map(k=>get(k))
+ .sort((a,b)=>a.at-b.at)
+}
+function recallXP(){return Object.keys(ls).filter(k=>k.startsWith('recall53/')&&get(k).ok).length*10}
+function streak(today){
+ const days=new Set(recalls().map(h=>dayNo(iso(new Date(h.at)))))
+ let n=0,i=dayNo(today)
+ if(!days.has(i))i--
+ while(days.has(i--))n++
+ return n
+}
+function feed(count=5,module=-1){
+ const today=iso(new Date()),history=recalls()
+ const eve=profile.modules.filter(m=>dayNo(profile.dates[m])-dayNo(today)===1)
+ const cards=revisionData.cards.map(([q,a,b,why],id)=>{
+  const m=id<10?0:id<21?1:2,r=id-[0,10,21][m]
+  const old=history.filter(h=>h.id===id).at(-1)
+  const age=old?dayNo(today)-dayNo(iso(new Date(old.at))):99
+  const score=(eve.includes(m)?200:profile.dates[m]<today?-200:0)+(age===0?-100:old&&!old.ok?30:age<3?-10:0)+
+   (scheduled.some(x=>x.date===today&&x.id===m+'-'+r)?8:0)+10/Math.max(1,dayNo(profile.dates[m])-dayNo(today))
+  return {m,r,q,a,b,why,id,score,age}
+ }).filter(x=>profile.modules.includes(x.m)&&(module<0||module===x.m)).sort((a,b)=>b.score-a.score)
+ const limit=Math.min(count,cards.length)
+ function draw(i){
+  const c=cards[i],opts=Math.random()<.5?[c.a,c.b]:[c.b,c.a]
+  const box=panel('Revision feed · '+(i+1)+' / '+limit,`<select id=subject53 aria-label="Recall subject"><option value="-1">All my modules</option>${profile.modules.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('')}</select>
+  <article><em>${names[c.m]} · ${weekName(c.m,c.r)}</em><h3>${esc(c.q)}</h3>
+  ${opts.map((s,j)=>'<button class=choice53 data-choice="'+j+'">'+esc(s)+'</button>').join('')}
+  <p id=feedback53 role=status>${c.age?'First try today · 10 XP for a correct answer':'Practice only · already attempted today'}</p>
+  <button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button> <button id=review53>Review week</button></article>`)
+  $('subject53').value=module
+  $('subject53').onchange=e=>feed(count,+e.target.value)
+  $('review53').onclick=()=>recap(c.m,c.r)
+  box.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
+   box.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true)
+   const ok=opts[b.dataset.choice]===c.a,day=iso(new Date())
+   const fresh=!recalls().some(x=>x.id===c.id&&iso(new Date(x.at))===day)
+   if(fresh)ls['recall53/'+day+'/'+c.id]=JSON.stringify({id:c.id,at:Date.now(),ok})
+   $('feedback53').textContent=(ok?(fresh?'Correct · +10 XP. ':'Correct. '):'Answer — '+c.a+'. ')+c.why
+   $('next53').disabled=false
+   render();reconcile()
+  })
+  $('next53').onclick=()=>i+1===limit?box.close():draw(i+1)
+ }
+ draw(0)
+}
+function forecast(today,earned,remaining){
+ const full=get('full'),rows=[],dates=new Set(),activity=new Map()
+ for(const k of Object.keys(ls))if(k.startsWith('@xp30/quiz/')&&!k.endsWith('/bonus')){
+  const id=k.slice(11,k.lastIndexOf('/'))
+  activity.set(id,(activity.get(id)||0)+1)
+ }
+ let available=0,future=0
+ for(const x of scheduled){
+  const groups=x.bonus?[]:revisionData.groups[x.m+'/'+x.r]||[]
+  const left=groups.reduce((n,[id,size])=>n+Math.max(0,size-(activity.get(id)||0)),0)
+  const value=25+(!x.bonus&&!full[x.id]?100:0)+10*Math.floor(.375*left)
+  dates.add(x.date)
+  if(x.date===today){
+   available+=value
+   rows.push(names[x.m]+' · '+(x.bonus?x.title:weekName(x.m,x.r)+' · '+left+' unanswered')+' · ~'+value+' XP left')
+  }else future+=value
+ }
+ const capacity=earned+available,pace=5*Math.round((remaining+earned)*capacity/Math.max(1,capacity+future)/5)
+ return {target:Math.min(capacity,Math.max(earned,pace)),rows,short:Math.max(0,remaining-available-future),days:dates.size}
+}
+function revisionUI(all,today,queue){
+ const earned=Math.max(0,xp()-get('baseline').value)
+ const remaining=Math.max(0,Math.round(thresholds31.at(-1)*profile.modules.reduce((n,m)=>n+[.16,.39,.45][m],0))-xp())
+ const f=forecast(today,earned,remaining)
+ const coach=$('coach')
+ const pace=!remaining?'Level 25 reached':f.short?'Estimated gap of '+f.short+' XP. Try daily recall or more first attempts.':'On track for level 25 at the estimated pace.'
+ coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Just one question</button><button id=feed53>Revision feed</button><small>${streak(today)} day recall streak</small></div>
+ <details><summary>Daily XP goal · ${earned} / ${f.target} XP</summary><p>${pace}</p><p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
+ ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></details>`)
+ $('one53').onclick=()=>feed(1)
+ $('feed53').onclick=()=>feed({Low:3,Normal:5,Motivated:12}[$('energy').value]||5)
+ document.querySelectorAll('#dashboard .grid section').forEach((card,i)=>{
+  const b=document.createElement('button');b.textContent='Exam day recap';b.className='recap53'
+  b.onclick=()=>recap(profile.modules[i]);card.append(b)
+ })
+ const agenda=document.querySelector('#dashboard section h2')
+ if(agenda){
+ const adjust=document.createElement('button')
+ adjust.textContent='Adjust workload';adjust.onclick=()=>workload()
+ agenda.append(' ',adjust)
+ }
+ enableDrag()
+}
+function attachPip(doc,x){
+ if(!doc.body||x.url.endsWith('.pdf'))return
+ function add(p){
+  if(p.querySelector('.pip53'))return
+  const b=doc.createElement('button');b.className='pip53';b.type='button';b.textContent='Ask Pip to explain each step'
+  const out=doc.createElement('div');out.setAttribute('role','status');out.style.cssText='white-space:pre-wrap;line-height:1.65;margin-top:12px'
+  b.onclick=async()=>{
+   const context=p.cloneNode(true)
+   context.querySelectorAll('.pip53,[role=status]').forEach(n=>n.remove())
+   b.disabled=true
+   out.innerHTML='<span style="display:inline-block;width:50px;vertical-align:middle">'+pet(xp())+'</span> 💭 Pip is thinking…'
+   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.firstChild.animate([{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'}],{duration:650,direction:'alternate',iterations:Infinity})
+   try{
+    const reply=await api('/ask',{context:x.title+' '+context.textContent.trim().slice(0,2200),question:'Give a concise model answer, then explain each step, defining every symbol and tracing each value. Explain why and check the result. Do not repeat these instructions.'})
+    out.textContent=reply.answer.replaceAll('**','')
+   }catch{out.textContent='Pip could not connect. Check your local tutor. The written walkthrough is still available.'}
+   finally{b.disabled=false}
+  }
+  p.append(b,out)
+ }
+ const scan=n=>{
+  if(n.nodeType!==1)return
+  if(n.matches('.whyPanel'))add(n)
+  n.querySelectorAll('.whyPanel').forEach(add)
+ }
+ scan(doc.body)
+ const obs=new MutationObserver(list=>list.forEach(change=>change.addedNodes.forEach(scan)))
+ obs.observe(doc.body,{childList:true,subtree:true})
+ doc.defaultView.addEventListener('pagehide',()=>obs.disconnect(),{once:true})
+}
+function initRevision(){
+ const light=document.createElement('button')
+ const setLight=()=>{document.body.classList.toggle('light53',ls.light53==='yes');light.textContent=ls.light53==='yes'?'Dark mode':'Light mode'}
+ light.onclick=()=>{ls.light53=ls.light53==='yes'?'no':'yes';setLight()}
+ $('guide').append(light);setLight()
+ $('planner').onclick=()=>planner()
+ $('dim').onclick=()=>{
+  const dim=$('book').classList.toggle('dim53')
+  $('dim').setAttribute('aria-pressed',dim);$('dim').textContent=dim?'Brighten':'Dim'
+ }
+ $('guide').insertAdjacentHTML('beforeend','<p>Use Timetable to move sessions, import a PDF or download reminders. Open Exam day recap on a module card. Revision feed prioritises missed cards and today’s lessons. Select Walk me through it inside a workbook for inline Pip help.</p>')
+}
+
+function readerTools(doc){
+ const nav=doc?.querySelector('aside.sidebar,main>aside:first-child:has(nav)')
+ const b=$('side53')
+ b.hidden=!nav
+ if(!nav)return
+ nav.classList.add('readerNav')
+ nav.parentElement.classList.add('readerLayout')
+ const style=doc.createElement('style')
+ style.textContent='@media screen{body.closed .readerNav{display:none!important}body.closed .content{margin-left:0!important}body.closed .readerLayout{grid-template-columns:minmax(0,1fr)!important}}'
+ doc.head.append(style)
+ const show=hidden=>{
+  doc.body.classList.toggle('closed',hidden)
+  b.setAttribute('aria-expanded',String(!hidden))
+  b.title=hidden?'Show sidebar':'Hide sidebar'
+ }
+ show(JSON.parse(sessionStorage.getItem('side53'))??innerWidth<760)
+ b.onclick=()=>{
+  const hide=!doc.body.classList.contains('closed')
+  show(hide);sessionStorage.setItem('side53',JSON.stringify(hide))
+  if(!hide&&innerWidth<760)nav.scrollIntoView()
+ }
+}

@@ -103,6 +103,11 @@ def install(src=ROOT):
         windows_links()
         subprocess.Popen(args+['--background'])
     else:
+        # A background login agent may lack access to Tailscale preferences.
+        try:
+            from start import tail_ip
+            (HOME/'tailscale-ip').write_text(tail_ip())
+        except (OSError,ValueError,IndexError,subprocess.SubprocessError):pass
         AGENT.parent.mkdir(exist_ok=True)
         AGENT.write_bytes(plistlib.dumps(dict(Label=LABEL,ProgramArguments=args+['--background'],RunAtLoad=True,KeepAlive=True)))
         subprocess.run(['launchctl','bootstrap','gui/'+str(os.getuid()),str(AGENT)],check=True)

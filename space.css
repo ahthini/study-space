@@ -53,3 +53,25 @@ details[open] summary{margin-bottom:12px}
 .month .today{outline:2px solid var(--accent)}
 
 #reply svg{width:42px;height:42px;vertical-align:middle;animation:bob 1.5s infinite}#modules .line{flex-wrap:wrap}#modules label{flex:1 1 240px}#setup input{max-width:100%}
+.bar53{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:14px 0}
+#revision{width:min(720px,96vw);overflow-wrap:anywhere}
+#revision header{position:sticky;top:-23px;background:var(--panel);z-index:1;padding:12px 0;margin-bottom:10px}
+#revision article{padding:18px 0;border-top:1px solid #ffffff30;margin:12px 0}
+#revision .line span{flex:1 1 240px}
+#revision .line button{flex:0 0 auto}
+#revision label,.choice53,.recap53,#revision select,#revision input:not([type=checkbox]){display:block;margin:10px 0;width:100%}
+#revision [role=alert]{color:#ffd690}
+#revision small{display:block;margin:12px 0}
+#revision button{margin:3px 0}
+#book.dim53{filter:brightness(.68)}
+.drop53{outline:2px dashed var(--accent)}
+#reader[open]{display:flex;flex-direction:column}
+#reader iframe{flex:1;min-height:0}
+#dashboard h2 button{font-size:14px}
+.light53{--base:#f1f3ff;--panel:#fff;--soft:#e6eaff;--accent:#4c3ab4;color-scheme:light;color:#22203c}
+body.light53[data-skin]{--base:#f1f3ff;--panel:#fff;--soft:#e6eaff;--accent:#4c3ab4}
+.light53 :is(dialog,details,section,form,p,em,small,button,input,textarea,select,summary){color:#252442}
+.light53 :is(input,select,textarea,button){background:#e5e9ff}
+.light53 button:hover,.light53 button.primary{background:#5742cb;color:white}
+.light53 :is(#studio,#lab44){color-scheme:dark;background:#20213b;color:white}
+.light53 :is(#studio,#lab44) :is(p,small,em){color:#e2e5ff}

@@ -4,7 +4,7 @@ const palette=[['Midnight',1],['Forest',5],['Ocean',10],['Plum',15],['Sunset',20
 const ls=localStorage
 const get=(k,f={})=>JSON.parse(ls.getItem(k)||'null')??f
 function xp(){
- return (profile.carryXP||0)+Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
+ return recallXP()+(profile.carryXP||0)+Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
 }
 let toastTimer
 function notify(text){
@@ -19,7 +19,7 @@ function enhance(all,today){
  const baseline=get('baseline')
  if(baseline.day!==today)ls.baseline=JSON.stringify({day:today,value:total})
  const earned=Math.max(0,total-get('baseline').value)
- const goalXP=25*all.filter(x=>x.id&&((profile.done[x.id]||'').startsWith(today)||scheduled.some(s=>s.id===x.id&&s.date===today))).length
+ const goalXP=forecast(today,earned,thresholds.at(-1)-total).target
  if(level>prior)notify('Level '+level+' · '+ranks31[level-1])
  ls.level=level
  const unlocked=palette.filter(([,l])=>level>=l).map(([s])=>s)
@@ -29,9 +29,9 @@ function enhance(all,today){
  const eve=profile.modules.filter(m=>Date.parse(profile.dates[m])-Date.parse(today)===86400000)
  const valid=x=>!x.bonus&&profile.dates[x.m]>today&&(!eve.length||eve.includes(x.m))
  const reviews=all.filter(valid).flatMap(x=>['W','N'].map(t=>{const key=t+([0,10,21][x.m]+x.r);return {...x,key,...get('@lab44/'+key)}})).filter(x=>x.due<=Date.parse(today)/86400000).sort((a,b)=>Number(!!b.miss)-Number(!!a.miss)||a.due-b.due)
- const target=slots.length+completed.length,percent=target?Math.round(100*completed.length/target):0
+ const percent=goalXP?Math.min(100,Math.round(100*earned/goalXP)):0
  const focus=get('focus')[today]||0
- $('coach').innerHTML='<div class=hero><button data-pip aria-label="Say hello to Pip">'+pet(total)+'</button><div class=grow><em>Level '+level+' · '+ranks31[level-1]+'</em><progress value="'+(total-thresholds[level-1])+'" max="'+((thresholds[level]||total+1)-thresholds[level-1])+'"></progress><small>'+total+' XP · '+(level===25?'Top level':(thresholds[level]-total)+' XP to the next level')+' · '+focus+' min focused</small><small style="display:block">Today · '+earned+' XP'+(goalXP?' / '+goalXP+' XP session goal':'')+'</small></div><div class=ring style="--fill:'+percent+'%"><b>'+completed.length+'/'+target+'</b></div></div>'
+ $('coach').innerHTML='<div class=hero><button data-pip aria-label="Say hello to Pip">'+pet(total)+'</button><div class=grow><em>Level '+level+' · '+ranks31[level-1]+'</em><progress value="'+(total-thresholds[level-1])+'" max="'+((thresholds[level]||total+1)-thresholds[level-1])+'"></progress><small>'+total+' XP · '+(level===25?'Top level':(thresholds[level]-total)+' XP to the next level')+' · '+focus+' min focused</small><small style="display:block">Today · '+earned+' XP'+(goalXP?' / '+goalXP+' XP daily goal':'')+'</small></div><div class=ring style="--fill:'+percent+'%"><b>'+percent+'%</b></div></div>'
  befriendButton($('coach').querySelector('button'))
  if(level>prior)$('coach').querySelector('button').click()
  const goal=completed[0]||slots[0]
@@ -52,7 +52,7 @@ function enhance(all,today){
  }
  const calendar=document.createElement('details')
  calendar.innerHTML='<summary>Calendar overview</summary>'
- const months=[...new Set([...scheduled.map(x=>x.date),...profile.modules.map(m=>profile.dates[m])].map(d=>d.slice(0,7)))].sort()
+ const months=[...new Set([...Object.values(profile.done).map(s=>s.slice(0,10)),...scheduled.map(x=>x.date),...profile.modules.map(m=>profile.dates[m])].map(d=>d.slice(0,7)))].sort()
  for(const month of months){
  const d=new Date(month+'-01T12:00'),grid=document.createElement('div')
  grid.className='month'
@@ -62,6 +62,8 @@ function enhance(all,today){
  while(iso(d).startsWith(month)){
  const dt=iso(d),day=document.createElement('div'),events=scheduled.filter(x=>x.date===dt)
  day.textContent=d.getDate()
+ day.dataset.date=dt
+ for(const x of all.filter(t=>profile.done[t.id]?.startsWith(dt)))day.insertAdjacentHTML('beforeend','<small>✓ '+names[x.m]+'</small>')
  if(dt===today)day.className='today'
  for(const m of profile.modules.filter(m=>profile.dates[m]===dt))day.insertAdjacentHTML('beforeend','<small>'+names[m]+' '+esc(profile.examTimes?.[m]||'')+' exam</small>')
  for(const x of events)day.insertAdjacentHTML('beforeend','<button data-open="'+x.id+'" title="'+x.time+'">'+names[x.m]+'</button>')
@@ -86,15 +88,17 @@ function initSpace(){
  if(e.target.closest('[data-import]'))$('restore').click()
  })
  $('help').onclick=()=>open('guide')
- $('lab44').onclose=()=>{if(profile)render()}
+ $('lab44').onclose=()=>{if(profile&&$('setup').hidden)render()}
  $('book').onload=()=>{
  const doc=$('book').contentDocument
  if(!doc)return
  const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
  if(!x)return
  current=x
+ readerTools(doc)
  $('finish').hidden=x.bonus&&!profile.extra?.some(g=>g.id===x.id)
  $('finish').textContent=profile.done[x.id]?'Undo completion':'Mark complete'
+ attachPip(doc,x)
  if(x.bonus)return
  const check=()=>{
  const ticks=[...doc.querySelectorAll(['input[data-complete]','input[data-section]','input.master-tick[data-save]'][x.m])]
@@ -111,7 +115,7 @@ function initSpace(){
  }
  $('guide').insertAdjacentHTML('beforeend',' <button id=forget>Forget remembered questions</button>')
  $('forget').onclick=()=>{ls.removeItem('pipNotes');$('forget').textContent='Questions cleared'}
- $('reader').addEventListener('close',()=>{if(profile)render()})
+ $('reader').addEventListener('close',()=>{if(profile&&$('setup').hidden)render()})
  $('export').onclick=()=>{
  const a=document.createElement('a')
  a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'study-space-1',values:snapshot()})],{type:'application/json'}))
@@ -149,7 +153,7 @@ function initSpace(){
  tick();setInterval(tick,500)
  $('ask').onclick=()=>{
  const doc=$('book').contentDocument
- $('ref').textContent=(doc.getSelection().toString()||doc.title).slice(0,1200)
+ $('ref').textContent=(doc?.getSelection()?.toString()||doc?.title||current.title).slice(0,1200)
  $('reply').textContent='Uses your own local Ollama model. See How to for setup.'
  $('vision').value='';$('remember').checked=false
  $('question').value='';open('tutor')

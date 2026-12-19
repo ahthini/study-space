@@ -10,7 +10,7 @@ function setup(){
  $('dashboard').hidden=$('controls').hidden=true
  $('setup').hidden=false
  $('cancel').hidden=!profile
- $('drills').checked=!!profile?.extra?.length
+ $('drills').checked=!!profile?.extra?.some(g=>!g.custom)
  $('nickname').value=profile?.name||''
  $('off').value=profile?.off.join(', ')||''
  $('modules').innerHTML=data.map(([title],m)=>'<div class=line><label><input type=checkbox id=m'+m+' '+(profile?.modules.includes(m)?'checked':'')+'> '+esc(title)+'</label><input aria-label="'+names[m]+' exam date" type=date id=d'+m+' value="'+(profile?.dates[m]||'2027-01-'+[11,15,26][m])+'"><input type=time aria-label="'+names[m]+' exam time" id=exam'+m+' value="'+(profile?.examTimes?.[m]||['15:30','15:30','12:30'][m])+'"></div>').join('')
@@ -26,23 +26,23 @@ $('setup').onsubmit=e=>{
  if(!times.flat().length||times.some(t=>t.length===2&&mins(t[1])-mins(t[0])<60))return fail('Choose at least one start time and separate sessions by an hour.')
  if(off.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||iso(new Date(s+'T12:00'))!==s))return fail('Use YYYY-MM-DD for days off, separated by commas.')
  const examTimes=names.map((_,i)=>$('exam'+i).value)
- const extra=$('drills').checked?(profile?.extra?.length?profile.extra:practiceSets()):[]
+ const extra=$('drills').checked?(profile?.extra?.some(g=>!g.custom)?profile.extra:practiceSets().concat(profile?.extra||[])):(profile?.extra||[]).filter(g=>g.custom)
  const keep=profile&&JSON.stringify([modules,dates,times,off,extra])===JSON.stringify([profile.modules,profile.dates,profile.times,profile.off,profile.extra||[]])
  profile={...profile,extra,examTimes,original:keep?profile.original:null,overrides:keep?profile.overrides:null,startsOn:profile?.startsOn||iso(new Date()),startMinute:profile?.startMinute??(new Date().getHours()*60+new Date().getMinutes()),name,modules,dates,times,off,done:profile?.done||{}}
+ if(!keep){
+  const now=new Date()
+  profile.original=basePlan({...profile,original:null,cutoff:now.getHours()*60+now.getMinutes()},now).assigned.map(slotOf)
+ }
  save();location.reload()
 }
 function save(){localStorage.setItem(store,JSON.stringify(profile));setTimeout(reconcile,0)}
 function practiceSets(){
  return [['0/FML_Maths_Workbook.html'],['1/CV_Maths.html','1/Exam.html'],['2/Ethics_Maths_Workbook.html','2/Exam_Practice.html']].flatMap((urls,m)=>urls.map((url,j)=>({id:'practice-'+m+'-'+j,title:j?'Mock exam':'Calculation practice',url,m,r:20+j,bonus:true})))
 }
-function guides(p){return p.modules.flatMap(m=>data[m][2].map(([title,url],r)=>({title,url,m,r,id:m+'-'+r}))).concat((p.extra||[]).filter(x=>p.modules.includes(x.m)).map(x=>({...x})))}
-function plan(p,now=new Date()){
- const queue=guides(p).filter(x=>!p.done[x.id]).sort((a,b)=>p.dates[a.m].localeCompare(p.dates[b.m])||a.r-b.r)
+function guides(p){return p.modules.flatMap(m=>data[m][2].map(([title,url],r)=>({title,url,m,r,id:m+'-'+r}))).concat((p.extra||[]).filter(x=>p.modules.includes(x.m)).map(x=>({...x}))).map(x=>({...x,title:p.labels?.[x.id]||x.title}))}
+function basePlan(p,now=new Date()){
+ const queue=guides(p).filter(x=>!p.done[x.id]&&!p.excluded?.includes(x.id)).sort((a,b)=>p.dates[a.m].localeCompare(p.dates[b.m])||a.r-b.r)
  const slots=[],d=new Date(now),today=iso(now)
- if(p.original){
-  const assigned=p.original.flatMap(s=>{const x=queue.find(g=>g.id===s.id);return x?[{...s,...x}]:[]})
-  if(assigned.length===queue.length&&assigned.every(x=>x.date>=today&&x.date<p.dates[x.m]&&!p.off.includes(x.date)&&!p.modules.some(m=>p.dates[m]===x.date||(m!==x.m&&Date.parse(p.dates[m])-Date.parse(x.date)===86400000))))return {assigned,queue:[]}
- }
  d.setHours(12,0,0,0)
  for(let n=0;n<730&&queue.length;n++){
   const date=iso(d),times=p.overrides?.[date]||p.times[d.getDay()]
@@ -50,6 +50,7 @@ function plan(p,now=new Date()){
   if(p.off.includes(date)||p.modules.some(m=>p.dates[m]===date))continue
   const eve=p.modules.filter(m=>p.dates[m]===iso(d))
   for(const time of times){
+   if(date===today&&p.cutoff!=null&&mins(time)<p.cutoff)continue
    if(date===today&&p.startsOn===today&&mins(time)<p.startMinute)continue
    if(Object.values(p.done).some(v=>v===date+' '+time))continue
    if(Object.values(p.done).filter(v=>v.startsWith(date)).length+slots.filter(s=>s.date===date).length>=2)continue
@@ -80,14 +81,18 @@ function plan(p,now=new Date()){
   if(b)[a.m,b.m]=[b.m,a.m]
  }
  for(const m of p.modules){
-  const items=guides(p).filter(x=>x.m===m&&!p.done[x.id])
+  const items=guides(p).filter(x=>x.m===m&&!p.done[x.id]&&!p.excluded?.includes(x.id))
   for(const x of assigned.concat(queue))if(x.m===m){delete x.bonus;Object.assign(x,items.shift())}
  }
  return {assigned,queue}
 }
 let current,scheduled=[]
 function toggle(id){
- if(profile.done[id])delete profile.done[id]
+ if(profile.done[id]){
+ const [date,time]=profile.done[id].split(' ')
+ delete profile.done[id]
+ if(profile.original&&!profile.original.some(s=>s.id===id)&&time!=='extra')profile.original.push({date,time,id})
+ }
  else{
  const today=iso(new Date()),slot=scheduled.find(x=>x.id===id&&x.date===today)
  profile.done[id]=today+' '+(slot?.time||'extra')
@@ -98,6 +103,7 @@ function render(){
  $('setup').hidden=true
  $('dashboard').hidden=$('controls').hidden=false
  const {assigned,queue}=plan(profile),today=iso(new Date()),all=guides(profile)
+ if(!profile.original){profile.original=assigned.map(slotOf);save()}
  scheduled=assigned
  const row=x=>'<div class=line><small>'+(x.date?pretty(x.date)+' · '+x.time+'<br>':'')+names[x.m]+' · '+timesFor(x)+' min</small><button data-open="'+x.id+'">'+esc(x.title)+'</button><input aria-label="Complete '+x.id+'" type=checkbox data-done="'+x.id+'" '+(profile.done[x.id]?'checked':'')+'></div>'
  $('dashboard').innerHTML='<em>'+pretty(today)+'</em><h1>Hi, '+esc(profile.name)+'</h1><div id=coach></div><section><h2>Today’s agenda</h2>'+(assigned.filter(x=>x.date===today).map(row).join('')||'<p>No more scheduled starts today.</p>')+all.filter(x=>profile.done[x.id]?.startsWith(today)).map(row).join('')+'<div id=optional></div></section><div class=grid>'+profile.modules.map(m=>{
@@ -109,6 +115,7 @@ function render(){
  if(optional.length)library.insertAdjacentHTML('beforeend','<h3>Extra practice</h3>'+optional.map(x=>'<div class=line><button data-open="'+x.id+'">'+names[x.m]+' · '+x.title+'</button></div>').join(''))
  enhance(all,today)
  offerOptions(today,assigned,queue)
+ revisionUI(all,today,queue)
 }
 $('dashboard').onclick=e=>{
  const {open,done}=e.target.dataset
@@ -129,7 +136,7 @@ $('reader').onclose=()=>{$('book').src='about:blank'}
 window.addEventListener('message',e=>{if(e.source===$('book').contentWindow&&e.data==='home')$('reader').close()})
 $('edit').onclick=setup
 $('cancel').onclick=render
-initSpace();connections()
+initSpace();initRevision();connections()
 if(profile){
  history.scrollRestoration='manual';window.scrollTo(0,0)
  render()

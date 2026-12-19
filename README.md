@@ -77,7 +77,7 @@ A new student starts at Level 1 with 0 XP. Open **Workbook library** for the sub
 4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
 5. Select **Build my timetable**. Check the **Unscheduled** section if it appears. Open **My settings** to adjust your availability.
 
-Your plan updates as you finish work. Choose start times outside work and other commitments. The planner caps scheduled work at two sessions a day. Finishing early uses your original slot. When one task fills the whole day and another is eligible, Pip can offer a second task. **Yes** brings work forward and adds 25 XP to your session target. **No** keeps your plan. If work cannot fit, use Pip’s availability or short-review options. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Workbook library**. Removing a module from your plan hides it and preserves progress.
+Your plan updates as you finish work. Choose start times outside work and other commitments. The planner caps scheduled work at two sessions a day. Finishing early uses your original slot. When one task fills the whole day and another is eligible, Pip can offer a second task. **Yes** brings work forward and recalculates your XP forecast. **No** keeps your plan. If work cannot fit, use Pip’s availability or short-review options. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Workbook library**. Removing a module from your plan hides it and preserves progress.
 
 ## How to study
 
@@ -93,7 +93,39 @@ Your plan updates as you finish work. Choose start times outside work and other 
 | Unlock themes | Open **Themes and levels**. The 25 levels adjust to the modules selected. |
 | Find help later | Select **How to** in the header. |
 
-The progress ring counts today's completed scheduled work. The daily XP target allows 25 XP per workbook. Completing all lesson checks adds 100 XP. Workbook quizzes reward correct first attempts and perfect rounds. Optional Practice Room drills don't add XP or occupy timetable slots.
+### Quick revision and recall
+
+- **Exam day recap** on each module card opens a short overview. Pick a week for the explanation, a self-check with a hidden answer and a link to the full guide. There are 10 FML weeks, 11 CV weeks including Week 0 and 9 Ethics weeks.
+- **Just one question** starts a single recall card. **Revision feed** uses your energy setting in Optional practice and prioritises recent mistakes and upcoming topics. You can filter by module. Answering a card counts towards the recall streak. The first attempt on each card resets daily.
+- Open **Walk me through it** in a guide and select **Ask Pip to explain each step** for help with that example. The written walkthrough works without an AI model. **Sidebar** and **Dim** adjust the reader. **How to** includes a light mode switch.
+
+### Changing your timetable
+
+| I want to… | Where to go |
+| --- | --- |
+| Study more or less on one date | **Today’s agenda → Adjust workload**. Clear a start or add one, preview the proposed shifts and apply only if they suit you. |
+| Change my usual hours | **My settings**. Saving new availability rebuilds future dates and can replace manual moves. |
+| Move a session | Drag it onto a day in **Calendar overview**, then confirm the time. On a phone use **Timetable → Edit**. |
+| Record work I did yesterday | **Timetable → Edit**. Choose the date and start time, tick **Already completed** and save. Check the updated agenda. |
+| Add practice or remove a session | Use **Timetable → Add session** or **Edit → Remove from plan**. The original guide stays in the library. |
+| Rebuild from my available times | **Timetable → Rebalance**. Review proposed moves and any sessions that cannot fit before applying. |
+| Get reminders | **Timetable → Calendar reminders** downloads an ICS file. Import it into your calendar. Events reserve one hour with a 15-minute alert. This is a snapshot. Replace the old import after rescheduling to avoid duplicates. |
+
+**Your own papers.** In **Timetable → Import PDF**, choose the subject and a trusted PDF up to 8 MB. Upload it, choose a date and save. The file lives under your computer’s `.study-space/materials` folder. Paired browsers can read it. The JSON progress backup does not contain the PDFs. Keep separate copies, and copy that folder as well when changing computers. Removing a session does not erase the uploaded file.
+
+### Understanding XP
+
+The circle shows progress towards today’s XP goal. Expand **Daily XP goal** for an estimate per scheduled workbook and a forecast for level 25. The forecast assumes you attempt half of the remaining questions at 75% accuracy and complete the scheduled sections. It excludes optional recall and perfect-round bonuses. The estimate changes as you work or edit the plan.
+
+| Activity | XP |
+| --- | ---: |
+| Complete a scheduled session | 25 |
+| Finish every lesson check in a weekly workbook | 100 |
+| Answer a workbook quiz question correctly on the first try | 10 |
+| Perfect section quiz / weekly review | 20 / 50 bonus |
+| Correct first attempt on a daily recall card | 10 |
+
+Practice Room drills and opening a recap do not award XP. Level thresholds scale with the selected modules.
 
 ### Focus with Pip
 
