@@ -138,6 +138,8 @@ class App(SimpleHTTPRequestHandler):
                     self.send_header('Location','/')
                     self.end_headers()
                     return
+        if self.headers.get('Host')==self.server.host and path in ('/pip-icon.png','/pip-touch.png'):
+            return super().send_head()
         if not self.allowed():return self.send_error(403,'Pair again from Study Space on your computer')
         if path.startswith('/materials/') and path.endswith('.pdf') and Path(path).parent==Path('/materials'):
             if self.server.host==HOST and SimpleCookie(self.headers.get('Cookie','')).get('desktop',None) is None:return self.send_error(403)

@@ -21,14 +21,22 @@ You need a computer, a recent browser and Python 3.9 or newer. Python runs the a
 1. In Finder, open **Downloads**. Double-click the ZIP if it hasn't already expanded.
 2. Move the extracted **study-space-main** folder somewhere permanent, such as Documents.
 3. If you don't already have Python 3, install the current Python 3 release from [Python for macOS](https://www.python.org/downloads/macos/). Open the downloaded installer and follow the prompts.
-4. Double-click **Setup.command**, enter **1** and press Return. If blocked, see Troubleshooting. Choose **Study Space.command** on your desktop to open the app.
+4. Double-click **Setup.command**, enter **1** and press Return. If blocked, see Troubleshooting. Double-click the purple **Study Space** app with Pip on your desktop. To keep it in the Dock, drag the app there and leave the original in place. If Setup reports that the Pip app could not be created, use **Study Space.command** instead.
 
 ### Windows
 
 1. In File Explorer, open **Downloads**. Right-click the ZIP, choose **Extract All**, and put the extracted folder in Documents.
 2. If you don't already have Python 3, install it from [Python for Windows](https://www.python.org/downloads/windows/). If the installer offers **Add Python to PATH**, tick it. If you installed the Python install manager, make sure a Python 3 runtime is installed too.
 3. Open the extracted folder. Double-click **Setup.bat**. Enter **1** and press Enter. If file extensions are hidden, choose the Windows Batch File.
-4. Double-click the new **Study Space** desktop shortcut.
+4. Double-click the new **Study Space** desktop shortcut with Pip on it.
+
+### Using a coding assistant
+
+A private repository link alone does not install anything. Accept your invitation first. If your assistant cannot access the repository, download and extract the ZIP yourself. Open the extracted folder in a local coding tool that can run commands on your computer. A cloud workspace runs commands on its own machine. No AI tool is required.
+
+Suggested request for a local assistant
+
+> Read the Study Space README and inspect the installer. Help me run Setup option 1 on this computer. Keep my existing progress, verify the Pip shortcut opens the dashboard and let me choose my subjects and times. Leave optional AI downloads and phone pairing off. Do not push changes or upload personal files.
 
 ### What Setup does
 

@@ -11,6 +11,42 @@ AGENT=Path.home()/'Library/LaunchAgents'/(LABEL+'.plist')
 LINK=Path.home()/'Desktop/Study Space.command'
 REPO='https://github.com/ahthini/study-space.git'
 
+MAC_ID='local.studyspace.pip'
+def managed_app(path):
+    try:
+        return not path.is_symlink() and plistlib.loads((path/'Contents/Info.plist').read_bytes()).get('StudySpaceLauncher')==MAC_ID
+    except (OSError,plistlib.InvalidFileException):return False
+
+def mac_launcher(args):
+    dest=LINK.with_suffix('.app')
+    dest.parent.mkdir(exist_ok=True,parents=True)
+    if dest.exists() and not managed_app(dest):
+        raise FileExistsError('Another Study Space app is on the desktop.')
+    with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
+        app=Path(folder)/dest.name
+        command=shlex.join(args)+' </dev/null >/dev/null 2>&1 &'
+        literal=command.replace('\\','\\\\').replace('"','\\"')
+        subprocess.run(['/usr/bin/osacompile','-o',str(app),'-e','do shell script "'+literal+'"'],check=True)
+        res=app/'Contents/Resources'
+        # The generic applet catalog overrides the custom icon on some Macs.
+        (res/'Assets.car').unlink(missing_ok=True)
+        shutil.copyfile(APP/'Pip.icns',res/'applet.icns')
+        info=app/'Contents/Info.plist'
+        props=plistlib.loads(info.read_bytes())
+        props.pop('CFBundleIconName',None)
+        props.update(CFBundleIdentifier=MAC_ID,StudySpaceLauncher=MAC_ID,
+                     CFBundleDisplayName='Study Space',CFBundleName='Study Space',CFBundleIconFile='applet.icns')
+        info.write_bytes(plistlib.dumps(props))
+        subprocess.run(['/usr/bin/codesign','--force','--sign','-',str(app)],check=True)
+        subprocess.run(['/usr/bin/codesign','--verify','--strict',str(app)],check=True)
+        old=Path(folder)/'previous.app'
+        if dest.exists():dest.rename(old)
+        try:app.rename(dest)
+        except OSError:
+            if old.exists():old.rename(dest)
+            raise
+    if LINK.is_file() and '# Study Space launcher' in LINK.read_text():LINK.unlink()
+
 def busy():
     try:
         with socket.create_connection(('127.0.0.1',8513),.4):return True
@@ -24,13 +60,14 @@ def windows_links(remove=False):
       $link=$shell.CreateShortcut($path)
       if ((Test-Path $path) -and !$link.Arguments.Contains($env:STUDY_SCRIPT)) { throw 'Shortcut already in use' }
       if ($env:REMOVE_LINK -eq 'yes') { if (Test-Path $path) {Remove-Item -LiteralPath $path}; continue }
+      $link.IconLocation=$env:STUDY_ICON+',0'
       $link.TargetPath=$env:STUDY_PY
       $link.Arguments='"'+$env:STUDY_SCRIPT+'"'
       if ($f -eq 'Startup') {$link.Arguments+=' --background'}
       $link.Save()
     }
     """
-    subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',script],check=True,env=dict(os.environ,STUDY_PY=str(PY),STUDY_SCRIPT=str(APP/'start.py'),REMOVE_LINK='yes' if remove else 'no'))
+    subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',script],check=True,env=dict(os.environ,STUDY_ICON=str(APP/"Pip.ico"),STUDY_PY=str(PY),STUDY_SCRIPT=str(APP/'start.py'),REMOVE_LINK='yes' if remove else 'no'))
 
 def stop():
     if WIN:
@@ -52,7 +89,7 @@ def install(src=ROOT):
         for name in ('0','1','2','vendor'):
             shutil.copytree(src/name,stage/name,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
         for f in src.iterdir():
-            if f.suffix in ('.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
+            if f.name in ('pip-icon.png','pip-touch.png','Pip.icns','Pip.ico') or f.suffix in ('.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
         for f in ('start.py','manage.py','index.html','app.js'):assert (stage/f).is_file()
         if (src/'.git').is_dir() and shutil.which('git'):
             rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()
@@ -69,10 +106,13 @@ def install(src=ROOT):
         AGENT.parent.mkdir(exist_ok=True)
         AGENT.write_bytes(plistlib.dumps(dict(Label=LABEL,ProgramArguments=args+['--background'],RunAtLoad=True,KeepAlive=True)))
         subprocess.run(['launchctl','bootstrap','gui/'+str(os.getuid()),str(AGENT)],check=True)
-        LINK.parent.mkdir(exist_ok=True)
-        if not LINK.exists() or '# Study Space launcher' in LINK.read_text():
-            LINK.write_text('#!/bin/zsh\n# Study Space launcher\nexec '+shlex.join(args)+'\n')
-            LINK.chmod(0o700)
+        try:mac_launcher(args)
+        except (OSError,subprocess.SubprocessError) as error:
+            print('Could not create the Pip app.',error)
+            LINK.parent.mkdir(exist_ok=True)
+            if not LINK.exists() or '# Study Space launcher' in LINK.read_text():
+                LINK.write_text('#!/bin/zsh\n# Study Space launcher\nexec '+shlex.join(args)+'\n')
+                LINK.chmod(0o700)
     for _ in range(50):
         if busy():return print('Ready. Use the Study Space desktop shortcut to open your dashboard.')
         time.sleep(.2)
@@ -110,6 +150,8 @@ def menu():
         if WIN:windows_links(True)
         else:
             AGENT.unlink(missing_ok=True)
+            desktop_app=LINK.with_suffix('.app')
+            if managed_app(desktop_app):shutil.rmtree(desktop_app)
             if LINK.exists() and '# Study Space launcher' in LINK.read_text():LINK.unlink()
         (HOME/'phone').unlink(missing_ok=True)
         (HOME/'auto-ai').unlink(missing_ok=True)
