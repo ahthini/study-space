@@ -93,6 +93,7 @@ function initSpace(){
  const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
  if(!x)return
  current=x
+ $('finish').hidden=x.bonus&&!profile.extra?.some(g=>g.id===x.id)
  $('finish').textContent=profile.done[x.id]?'Undo completion':'Mark complete'
  if(x.bonus)return
  const check=()=>{

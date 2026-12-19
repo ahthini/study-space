@@ -104,6 +104,9 @@ function render(){
  const list=all.filter(x=>x.m===m),count=list.filter(x=>profile.done[x.id]).length
  return '<section><em>'+names[m]+' · '+pretty(profile.dates[m])+'</em><h2>'+esc(data[m][0])+'</h2><progress value="'+count+'" max="'+list.length+'"></progress>'+count+' / '+list.length+' workbooks</section>'
  }).join('')+'</div>'+(queue.length?'<details open><summary>'+queue.length+' unscheduled · check availability</summary>'+queue.map(row).join('')+'</details>':'')+'<details open><summary>Upcoming sessions</summary>'+assigned.filter(x=>x.date!==today).map(row).join('')+'</details><details><summary>Workbook library</summary>'+all.map(row).join('')+'</details>'
+ const library=$('dashboard').lastElementChild
+ const optional=practiceSets().filter(x=>profile.modules.includes(x.m)&&!all.some(g=>g.url===x.url))
+ if(optional.length)library.insertAdjacentHTML('beforeend','<h3>Extra practice</h3>'+optional.map(x=>'<div class=line><button data-open="'+x.id+'">'+names[x.m]+' · '+x.title+'</button></div>').join(''))
  enhance(all,today)
  offerOptions(today,assigned,queue)
 }
@@ -112,6 +115,9 @@ $('dashboard').onclick=e=>{
  if(done)toggle(done)
  if(open){
  current=guides(profile).find(x=>x.id===open)
+ $('finish').hidden=!current
+ if(!current)current=practiceSets().find(x=>x.id===open&&profile.modules.includes(x.m))
+ if(!current)return
  $('book').src=current.url
  $('finish').textContent=profile.done[open]?'Undo completion':'Mark complete'
  $('reader').showModal()

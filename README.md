@@ -38,6 +38,8 @@ For a one-off session, skip Setup and use the **Start Study Space** launcher ins
 
 ## Build your first plan
 
+A new student starts at Level 1 with 0 XP. Open **Workbook library** for the subjects you select. The complete collection has 30 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
+
 ![Setup screen with a fictional student named Sam](docs/setup.png)
 
 1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
