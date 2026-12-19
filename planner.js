@@ -225,3 +225,21 @@ function workload(day=iso(new Date())){
   $('cancel53').onclick=planner
  }
 }
+
+// Fill unused availability only. Keep existing workbook dates and completed slots.
+function ethicsAdditions(p,assigned,queue,now=new Date()){
+ const pending=queue.filter(x=>x.m===2&&!x.bonus).sort((a,b)=>a.r-b.r)
+ if(!pending.length||pending[0].r<9)return []
+ const last=assigned.filter(x=>x.m===2&&!x.bonus).sort(chronological).at(-1)
+ if(last&&last.r>=pending[0].r)return []
+ const additions=[],d=new Date(now)
+ for(let n=0;n<730&&pending.length&&iso(d)<p.dates[2];n++,d.setDate(d.getDate()+1)){
+  const date=iso(d)
+  for(const time of [...(p.overrides?.[date]||p.times[d.getDay()])].sort()){
+   if(!pending.length)break
+   if(!time||new Date(date+'T'+time)<=now||last&&chronological({date,time},last)<=0)continue
+   if(fits(p,pending[0],date,time,assigned.concat(additions)))additions.push({...pending.shift(),date,time})
+  }
+ }
+ return pending.length?[]:additions
+}

@@ -89,7 +89,7 @@ Your plan updates as you finish work. Choose start times outside work and other 
 | Understand a calculation | Open **Practice Room → Maths Lab**. Try a worked example, guided steps, an independent attempt or timed practice. |
 | Revise a specific topic | Filter Practice Room by module or week. Review mistakes and due questions. Written marking uses suggested answers and self-assessment. |
 | Experiment | Use the interactive diagrams for your selected modules. |
-| See the bigger picture | Open **Calendar overview** or **Upcoming sessions**. |
+| See the bigger picture | See **Study timetable** and use the weekly arrows beneath the calendars. Only **Optional practice** folds away on the dashboard. |
 | Unlock themes | Open **Themes and levels**. The 25 levels adjust to the modules selected. |
 | Find help later | Select **How to** in the header. |
 
@@ -115,7 +115,7 @@ Your plan updates as you finish work. Choose start times outside work and other 
 
 ### Understanding XP
 
-The circle shows progress towards today’s XP goal. Expand **Daily XP goal** for an estimate per scheduled workbook and a forecast for level 25. The forecast assumes you attempt half of the remaining questions at 75% accuracy and complete the scheduled sections. It excludes optional recall and perfect-round bonuses. The estimate changes as you work or edit the plan.
+The circle shows progress towards today’s XP goal. See **Daily XP goal** for an estimate per scheduled workbook and a forecast for level 25. The forecast assumes you attempt half of the remaining questions at 75% accuracy and complete the scheduled sections. It excludes optional recall and perfect-round bonuses. The estimate changes as you work or edit the plan.
 
 | Activity | XP |
 | --- | ---: |
@@ -171,4 +171,4 @@ Skip this section if you only want the workbooks, practice questions and timer.
 | Progress looks empty | Check the browser profile and address first. Restore your personal backup if needed. |
 | Ask Pip is unavailable | Check that Ollama is running and the named model finished downloading. The rest of the app works independently. |
 
-This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics covers Weeks 1–11. Week 10 covers superintelligence and agents. Week 11 is a policy critique workshop. Both include original practice based on lecture topics. The recordings are private and are not distributed. Existing timetables keep saved dates. Use **Timetable → Edit** to place new weeks listed as unscheduled, or preview **Rebalance**. Original university PDFs and recordings are excluded.
+This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics covers Weeks 1–11. Week 10 covers superintelligence and agents. Week 11 is a policy critique workshop. Both include original practice based on lecture topics. The recordings are private and are not distributed. Existing timetables keep saved dates. Choose **Add Ethics** if suggested dates are available. This fills free slots after earlier Ethics weeks and updates daily XP estimates. Use **Timetable → Edit** to place new weeks listed as unscheduled, or preview **Rebalance**. Original university PDFs and recordings are excluded.

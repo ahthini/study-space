@@ -109,10 +109,31 @@ function render(){
  $('dashboard').innerHTML='<em>'+pretty(today)+'</em><h1>Hi, '+esc(profile.name)+'</h1><div id=coach></div><section><h2>Today’s agenda</h2>'+(assigned.filter(x=>x.date===today).map(row).join('')||'<p>No more scheduled starts today.</p>')+all.filter(x=>profile.done[x.id]?.startsWith(today)).map(row).join('')+'<div id=optional></div></section><div class=grid>'+profile.modules.map(m=>{
  const list=all.filter(x=>x.m===m),count=list.filter(x=>profile.done[x.id]).length
  return '<section><em>'+names[m]+' · '+pretty(profile.dates[m])+'</em><h2>'+esc(data[m][0])+'</h2><progress value="'+count+'" max="'+list.length+'"></progress>'+count+' / '+list.length+' workbooks</section>'
- }).join('')+'</div>'+(queue.length?'<details open><summary>'+queue.length+' unscheduled · check availability</summary>'+queue.map(row).join('')+'</details>':'')+'<details open><summary>Upcoming sessions</summary>'+assigned.filter(x=>x.date!==today).map(row).join('')+'</details><details><summary>Workbook library</summary>'+all.map(row).join('')+'</details>'
+ }).join('')+'</div>'+(queue.length?'<section><h2>'+queue.length+' unscheduled · check availability</h2>'+queue.map(row).join('')+'</section>':'')+'<section id=week55></section><section id=library55><h2>Workbook library</h2>'+all.map(row).join('')+'</section>'
  const library=$('dashboard').lastElementChild
  library.insertAdjacentHTML('afterbegin','<label>Find a workbook <input type=search id=search54 placeholder="Module or title"></label>')
- library.querySelector('summary')&&library.prepend(library.querySelector('summary'))
+ library.prepend(library.querySelector('h2'))
+ const weeks=new Map()
+ for(const x of [...assigned,...all.filter(x=>profile.done[x.id]).map(x=>({...x,date:profile.done[x.id].slice(0,10),time:profile.done[x.id].slice(11)}))].sort(chronological)){
+  const d=new Date(x.date+'T12:00')
+  d.setDate(d.getDate()-(d.getDay()+6)%7)
+  const key=iso(d)
+  if(!weeks.has(key))weeks.set(key,[])
+  weeks.get(key).push(x)
+ }
+ const starts=[...weeks.keys()]
+ function week(date){
+  const i=Math.max(0,starts.findIndex(k=>dayNo(date)-dayNo(k)<7))
+  const rows=weeks.get(starts[i])||[]
+  $('week55').innerHTML='<div class=bar53><button id=prev55 aria-label="Previous week">←</button><h2>Week of '+(starts[i]?pretty(starts[i]):pretty(today))+'</h2><button id=next55 aria-label="Next week">→</button><button id=now55>Today</button></div>'+rows.map(row).join('')
+  $('prev55').disabled=!i
+  $('next55').disabled=i>=starts.length-1
+  $('prev55').onclick=()=>week(starts[i-1])
+  $('next55').onclick=()=>week(starts[i+1])
+  $('now55').onclick=()=>week(today)
+  enableDrag()
+ }
+ week(today)
  $('search54').oninput=e=>{
  const text=e.target.value.trim().toLowerCase()
  library.querySelectorAll('.line').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(text))

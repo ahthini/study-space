@@ -56,8 +56,8 @@ function enhance(all,today){
  const k=(!exam.length&&next?.key)||(x?'W'+([0,10,21][x.m]+x.r):null)
  if(k&&window.practiceTopic)window.practiceTopic(k);else $('launch44').click()
  }
- const calendar=document.createElement('details')
- calendar.innerHTML='<summary>Calendar overview</summary>'
+ const calendar=document.createElement('section')
+ calendar.className='months55';calendar.innerHTML='<h2>Study timetable</h2>'
  const months=[...new Set([...Object.values(profile.done).map(s=>s.slice(0,10)),...scheduled.map(x=>x.date),...profile.modules.map(m=>profile.dates[m])].map(d=>d.slice(0,7)))].sort()
  for(const month of months){
  const d=new Date(month+'-01T12:00'),grid=document.createElement('div')
@@ -75,11 +75,13 @@ function enhance(all,today){
  for(const x of events)day.insertAdjacentHTML('beforeend','<button data-open="'+x.id+'" title="'+x.time+'">'+names[x.m]+'</button>')
  grid.append(day);d.setDate(d.getDate()+1)
  }
- calendar.append(grid)
+ const block=document.createElement('div')
+ block.append(calendar.lastElementChild,grid)
+ calendar.append(block)
  }
  $('dashboard').querySelector('.grid').after(calendar)
- const settings=document.createElement('details')
- settings.innerHTML='<summary>Themes and levels</summary>'+palette.map(([s,l])=>'<button data-skin="'+s+'" '+(level<l?'disabled':'')+'>'+s+' · '+l+'</button>').join(' ')+'<p>Level targets adapt to your chosen modules. Quiz XP stays with your profile.</p>'
+ const settings=document.createElement('section')
+ settings.innerHTML='<h2>Themes and levels</h2>'+palette.map(([s,l])=>'<button data-skin="'+s+'" '+(level<l?'disabled':'')+'>'+s+' · '+l+'</button>').join(' ')+'<p>Level targets adapt to your chosen modules. Quiz XP stays with your profile.</p>'
  settings.onclick=e=>{if(e.target.dataset.skin)ls.skin=document.body.dataset.skin=e.target.dataset.skin}
  $('dashboard').append(settings)
 }

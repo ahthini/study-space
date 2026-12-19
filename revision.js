@@ -101,8 +101,8 @@ function revisionUI(all,today,queue){
  const coach=$('coach')
  const pace=!remaining?'Level 25 reached':f.short?'Estimated gap of '+f.short+' XP. Try daily recall or more first attempts.':'On track for level 25 at the estimated pace.'
  coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Just one question</button><button id=feed53>Revision feed</button><small>${streak(today)} day recall streak</small></div>
- <details><summary>Daily XP goal · ${earned} / ${f.target} XP</summary><p>${pace}</p><p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
- ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></details>`)
+ <div class=xp55><strong>Daily XP goal · ${earned} / ${f.target} XP</strong> · ${pace} <p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
+ ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></div>`)
  $('one53').onclick=()=>feed(1)
  $('feed53').onclick=()=>feed({Low:3,Normal:5,Motivated:12}[$('energy').value]||5)
  document.querySelectorAll('#dashboard .grid section').forEach((card,i)=>{

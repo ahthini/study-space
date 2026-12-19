@@ -87,6 +87,17 @@ function offerOptions(today,assigned,queue){
  if(queue.length){
  const newWeeks=queue.filter(x=>x.m===2&&!x.bonus&&x.r>=9)
  if(newWeeks.length){
+ const additions=ethicsAdditions(profile,assigned,queue)
+ if(additions.length){
+ const fill=document.createElement('button')
+ fill.textContent='Add Ethics · '+additions.map(x=>'Week '+(x.r+1)+' on '+pretty(x.date)+' at '+x.time).join(' · ')
+ fill.onclick=()=>{
+  if(JSON.stringify(ethicsAdditions(profile,assigned,queue))!==JSON.stringify(additions))return render()
+  profile.original=profile.original.concat(additions.map(slotOf)).sort(chronological)
+  save();render()
+ }
+ area.append(fill)
+ }
  const b=document.createElement('button')
  b.textContent='Schedule Ethics Week '+(newWeeks[0].r+1)
  b.onclick=()=>editSession(newWeeks[0])
