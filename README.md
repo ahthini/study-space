@@ -34,9 +34,30 @@ You need a computer, a recent browser and Python 3.9 or newer. Python runs the a
 
 A private repository link alone does not install anything. Accept your invitation first. If your assistant cannot access the repository, download and extract the ZIP yourself. Open the extracted folder in a local coding tool that can run commands on your computer. A cloud workspace runs commands on its own machine. No AI tool is required.
 
-Suggested request for a local assistant
+Use the **Copy** button on the block below and paste it into **Codex desktop** or **Claude Code** on the computer where you want to study. You can skip the optional AI and phone setup.
 
-> Read the Study Space README and inspect the installer. Help me run Setup option 1 on this computer. Keep my existing progress, verify the Pip shortcut opens the dashboard and let me choose my subjects and times. Leave optional AI downloads and phone pairing off. Do not push changes or upload personal files.
+```text
+Please install Study Space from https://github.com/ahthini/study-space
+on this computer. If I already opened the extracted folder, use that copy.
+
+Read the README and inspect the installation scripts first.
+
+- Install the required dependencies.
+- Run Setup option 1 to install the app and enable automatic startup.
+- Create the Pip desktop shortcut and add it to my Mac Dock or Windows taskbar.
+- Help me enter my name, modules, exam dates and availability.
+- Ask whether I want the free local AI tutor, including vision, before
+  downloading any optional models.
+- Ask whether I want to connect my phone using Tailscale. If so, guide
+  me through pairing and check that my progress syncs.
+- Verify that the Pip shortcut opens my dashboard and test the features
+  I chose. Tell me what you couldn't verify.
+- Preserve any existing progress and personal settings.
+- Do not modify the GitHub repository, push changes or upload personal files.
+
+I'm not particularly technical. Walk me through anything that needs
+my input, including sign-ins and permissions, one step at a time.
+```
 
 ### What Setup does
 
