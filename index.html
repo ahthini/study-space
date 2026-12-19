@@ -1,4 +1,4 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Study Space</title>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>Study Space</title>
 <link rel=stylesheet href="practice.css">
 <style>
 *{box-sizing:border-box}body{color-scheme:dark;color:#f5f4ff;background:#131426;font:16px/1.55 system-ui;margin:auto;max-width:1020px;padding:clamp(12px,4vw,38px)}
@@ -8,17 +8,25 @@ button,input,select{color:inherit;font:inherit;background:#303153;border:1px sol
 .line{border-top:1px solid #404264;padding:11px 0}.line label,.line button{flex:1;text-align:left}.line button{background:none;border:none;padding:4px}.line button:hover{text-decoration:underline}
 #setup{max-width:690px;margin:auto}#setup h2{margin-top:25px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}progress{width:100%;accent-color:#86e9cd}dialog#reader{padding:6px;border:none;background:#19192e;width:100%;max-width:100%;height:100dvh;max-height:100%}iframe{width:100%;height:calc(100% - 60px);border:none;margin-top:8px}#error{color:#ffce83}
 </style>
-<header><strong><em>✦</em> Study Space</strong><nav id=controls hidden><button id=launch44>Practice Room</button><button id=edit>My settings</button></nav></header>
+<header><strong>✦ Study Space</strong><nav id=controls hidden><button data-room>Study Room</button><button id=launch44>Practice Room</button><button id=edit>My settings</button></nav><button id=help>How to</button></header>
 <form id=setup>
-<h1>Build your study plan</h1><p>Your settings and progress stay in this browser. Use a separate browser profile on shared devices.</p>
+<button type=button data-pip aria-label="Say hello to Pip"></button><em>Hi, I’m Pip!</em><h1>Build your study plan</h1><p>Your settings and progress stay in this browser. Use a separate browser profile on shared devices.</p>
 <label>First name or nickname <input id=nickname required maxlength=35 autocomplete=given-name></label>
 <h2>Which modules are you revising?</h2><p>Choose up to three and check your exam dates.</p><div id=modules></div>
 <h2>When can you study?</h2><p>Set one or two start times per day. Clear both times for a day off. Leave at least one hour between starts.</p><div id=week></div>
 <label>Additional days off <input id=off placeholder="2026-12-25, 2027-01-01"></label>
-<p id=error role=alert></p><button class=primary>Build my timetable</button> <button id=cancel type=button hidden>Cancel</button>
+<p id=error role=alert></p><button class=primary>Build my timetable</button> <button type=button data-import>Restore backup</button> <button id=cancel type=button hidden>Cancel</button>
 </form>
 <main id=dashboard hidden></main>
-<dialog id=reader><button id=back>← Dashboard</button> <button id=finish>Mark complete</button><iframe id=book title="Revision guide"></iframe></dialog>
+<dialog id=reader><div class=tools><button id=back>← Dashboard</button> <button id=finish>Mark complete</button><button data-room id=miniClock>25:00</button><button id=play37></button><input id=level37 type=range aria-label="Volume"><output id=value37></output><button id=ask>Ask Pip</button></div><iframe id=book title="Revision guide"></iframe></dialog>
 <dialog id=lab44 aria-label="Practice Room"></dialog>
 <style>[hidden]{display:none!important}</style>
-<script src="modules.js"></script><script src="app.js"></script></html>
+<link rel=stylesheet href="space.css">
+<dialog id=studio><button data-close>Close</button><div class=center><button data-pip aria-label="Pip"></button><h2 id=phase>Focus</h2><div id=clock>25:00</div><button class=primary id=run>Start</button> <button id=reset>Reset</button> <button id=change>Take a break</button><p id=minutes></p>
+<select id=scene36 aria-label="Sound"><option value=rain>Soft rain</option><option value=fire>Fireplace</option><option value=sea>Ocean waves</option><option value=cafe>Coffee shop</option></select> <button id=sound36>Play sound</button>
+<p><label>Volume <input type=range id=volume36 value=30></label> <output id=value36></output></p><output id=error36></output></div></dialog>
+<dialog id=guide><button data-close>Close</button><h1>Using Study Space</h1><p>Choose your subjects and weekly start times in My settings. Each start reserves one workbook. Check the suggested duration before planning your day.</p><p>Tap a title to read. Complete all lesson checkboxes or use Mark complete. Optional practice never takes a timetable slot. Missed work rolls forward when a new day begins.</p><p>Use Practice Room for guided maths, written questions and interactive diagrams. Return to the mistake bank on a later day. Use Study Room for focus sessions and sounds.</p><p>Earn 25 XP per workbook tick, 100 more for all lesson checks, and quiz XP for correct first attempts. Unticking removes the corresponding credit. Levels unlock dashboard themes.</p><p>For optional local AI, run Ollama with a local model and start the app with start.py. Select text in a lesson and press Ask Pip. Check any advice against your course materials.</p>
+<button id=export>Save backup</button> <button data-import>Restore backup</button></dialog>
+<dialog id=tutor><button data-close>Close</button><h2>Ask Pip</h2><p id=ref></p><textarea id=question rows=4 maxlength=800 placeholder="Which step is confusing?"></textarea><button id=send>Ask about this</button><p role=status id=reply></p></dialog>
+<input type=file id=restore accept=".json" hidden><div id=toast role=status hidden></div>
+<script src="modules.js"></script><script src="pip.js"></script><script src="features.js"></script><script src="app.js"></script><script src="sounds.js"></script></html>

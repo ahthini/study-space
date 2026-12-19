@@ -52,6 +52,14 @@ function paint(html){
 }
 function open44(filter){filter44=filter;home();room.showModal()}
 btn.onclick=()=>open44('all')
+window.classMix=ids=>{
+ const choices=bank.filter(k=>ids.includes(+k.slice(1)))
+ if(!choices.length)return open44('all')
+ queue=[]
+ while(queue.length<5&&choices.length)queue.push(choices.splice(Math.floor(Math.random()*choices.length),1)[0])
+ mode='solo';pos=correct=0;show();room.showModal()
+}
+window.practiceTopic=k=>{if(!bank.includes(k))return open44('all');queue=[k];mode='solo';pos=correct=0;show();room.showModal()}
 function pool(){return bank.filter(k=>filter44==='all'||filter44==='m'+topic(k).m||filter44===k.slice(1))}
 function home(){
  const p=pool(),count=f=>p.filter(f).length

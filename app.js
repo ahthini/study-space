@@ -24,7 +24,7 @@ $('setup').onsubmit=e=>{
  if(!name||!modules.length||modules.some(m=>!dates[m]))return fail('Enter a name and select at least one module with its exam date.')
  if(!times.flat().length||times.some(t=>t.length===2&&mins(t[1])-mins(t[0])<60))return fail('Choose at least one start time and separate sessions by an hour.')
  if(off.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||iso(new Date(s+'T12:00'))!==s))return fail('Use YYYY-MM-DD for days off, separated by commas.')
- profile={name,modules,dates,times,off,done:profile?.done||{}}
+ profile={startsOn:profile?.startsOn||iso(new Date()),startMinute:profile?.startMinute??(new Date().getHours()*60+new Date().getMinutes()),name,modules,dates,times,off,done:profile?.done||{}}
  save();location.reload()
 }
 function save(){localStorage.setItem(store,JSON.stringify(profile))}
@@ -39,7 +39,7 @@ function plan(p,now=new Date()){
   if(p.off.includes(date)||p.modules.some(m=>p.dates[m]===date))continue
   const eve=p.modules.filter(m=>p.dates[m]===iso(d))
   for(const time of times){
-   if(date===today&&mins(time)<now.getHours()*60+now.getMinutes())continue
+   if(date===today&&p.startsOn===today&&mins(time)<p.startMinute)continue
    if(Object.values(p.done).some(v=>v===date+' '+time))continue
    if(Object.values(p.done).filter(v=>v.startsWith(date)).length+slots.filter(s=>s.date===date).length>=2)continue
    slots.push({date,time,eve})
@@ -54,6 +54,20 @@ function plan(p,now=new Date()){
   if(j>=0)assigned.push({...slot,...queue.splice(j,1)[0]})
  }
  assigned.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ // Bring late work forward into spare days, keeping exam eves restricted.
+ for(const slot of slots){
+  if(assigned.some(x=>x.date===slot.date&&x.time===slot.time))continue
+  const later=assigned.slice().reverse().find(x=>(x.date+x.time>slot.date+slot.time)&&(!slot.eve.length||slot.eve.includes(x.m)))
+  if(later)Object.assign(later,slot)
+ }
+ assigned.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))
+ // Swap only when the later slot remains legal for the displaced subject.
+ for(let i=1;i<assigned.length;i++){
+  const a=assigned[i]
+  if(a.eve.length||a.m!==assigned[i-1].m)continue
+  const b=assigned.slice(i+1).find(x=>!x.eve.length&&x.m!==a.m&&x.date<p.dates[a.m])
+  if(b)[a.m,b.m]=[b.m,a.m]
+ }
  for(const m of p.modules){
   const items=guides(p).filter(x=>x.m===m&&!p.done[x.id])
   for(const x of assigned.concat(queue))if(x.m===m)Object.assign(x,items.shift())
@@ -74,11 +88,12 @@ function render(){
  $('dashboard').hidden=$('controls').hidden=false
  const {assigned,queue}=plan(profile),today=iso(new Date()),all=guides(profile)
  scheduled=assigned
- const row=x=>'<div class=line><small>'+(x.date?pretty(x.date)+' · '+x.time+'<br>':'')+names[x.m]+'</small><button data-open="'+x.id+'">'+esc(x.title)+'</button><input aria-label="Complete '+x.id+'" type=checkbox data-done="'+x.id+'" '+(profile.done[x.id]?'checked':'')+'></div>'
- $('dashboard').innerHTML='<em>'+pretty(today)+'</em><h1>Hi, '+esc(profile.name)+'</h1><section><h2>Today’s agenda</h2>'+(assigned.filter(x=>x.date===today).map(row).join('')||'<p>No more scheduled starts today.</p>')+all.filter(x=>profile.done[x.id]?.startsWith(today)).map(row).join('')+'</section><div class=grid>'+profile.modules.map(m=>{
+ const row=x=>'<div class=line><small>'+(x.date?pretty(x.date)+' · '+x.time+'<br>':'')+names[x.m]+' · '+timesFor(x)+' min</small><button data-open="'+x.id+'">'+esc(x.title)+'</button><input aria-label="Complete '+x.id+'" type=checkbox data-done="'+x.id+'" '+(profile.done[x.id]?'checked':'')+'></div>'
+ $('dashboard').innerHTML='<em>'+pretty(today)+'</em><h1>Hi, '+esc(profile.name)+'</h1><div id=coach></div><section><h2>Today’s agenda</h2>'+(assigned.filter(x=>x.date===today).map(row).join('')||'<p>No more scheduled starts today.</p>')+all.filter(x=>profile.done[x.id]?.startsWith(today)).map(row).join('')+'<div id=optional></div></section><div class=grid>'+profile.modules.map(m=>{
  const list=all.filter(x=>x.m===m),count=list.filter(x=>profile.done[x.id]).length
  return '<section><em>'+names[m]+' · '+pretty(profile.dates[m])+'</em><h2>'+esc(data[m][0])+'</h2><progress value="'+count+'" max="'+list.length+'"></progress>'+count+' / '+list.length+' workbooks</section>'
  }).join('')+'</div>'+(queue.length?'<details open><summary>'+queue.length+' unscheduled · check availability</summary>'+queue.map(row).join('')+'</details>':'')+'<details open><summary>Upcoming sessions</summary>'+assigned.filter(x=>x.date!==today).map(row).join('')+'</details><details><summary>Workbook library</summary>'+all.map(row).join('')+'</details>'
+ enhance(all,today)
 }
 $('dashboard').onclick=e=>{
  const {open,done}=e.target.dataset
@@ -96,7 +111,9 @@ $('reader').onclose=()=>{$('book').src='about:blank'}
 window.addEventListener('message',e=>{if(e.source===$('book').contentWindow&&e.data==='home')$('reader').close()})
 $('edit').onclick=setup
 $('cancel').onclick=render
+initSpace()
 if(profile){
+ history.scrollRestoration='manual';window.scrollTo(0,0)
  render()
  const js=document.createElement('script');js.src='practice.js';document.body.append(js)
  let day=iso(new Date())
