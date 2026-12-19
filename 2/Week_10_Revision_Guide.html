@@ -1,0 +1,378 @@
+<!DOCTYPE html><html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ethics · Week 10 · Superintelligence, agents and control</title><link rel="stylesheet" href="final-weeks.css"></head>
+<body data-week="10"><aside class="sidebar"><button id="return">← Dashboard</button><h3>Ethics · Week 10</h3><div class="weeks" id="weeks"></div><label id="counter" for="progress">Your progress</label><progress id="progress"></progress><nav id="nav"></nav></aside>
+<main class="content"><em>ETHICS · WEEK 10</em><h1 id="topic"></h1><p id="goal"></p>
+<button id="theme">Light / dark</button><button id="words">Dictionary</button><p>Revisit <span id="links"></span></p>
+<p><small>Lecture times are approximate. These cases, questions and suggested marks are original practice. A teaching step can support several marks.</small></p>
+<div id="lessons"></div></main>
+<dialog id="dict"><button id="close">Close</button><h2>Dictionary · Week 10</h2><label>Find a term <input type="search" id="search"></label><dl id="terms"></dl></dialog>
+<script>const unit={
+ "week": 10,
+ "title": "Superintelligence, agents and control",
+ "goal": "Explain why a system can be very competent and still cause harm. Separate what it can do, what it is rewarded for and the actions it may take.",
+ "links": [
+  [
+   1,
+   "Systems and responsibility"
+  ],
+  [
+   7,
+   "Data governance"
+  ],
+  [
+   8,
+   "Policy design"
+  ]
+ ],
+ "words": {
+  "capability": "The range and quality of tasks a system can perform under stated conditions.",
+  "agency": "The extent to which a system pursues a goal by choosing and executing actions in its environment.",
+  "AGI": "Artificial general intelligence. Here, broadly human-level performance across varied intellectual tasks. Definitions vary.",
+  "superintelligence": "Capability substantially beyond the best human performance across a broad range of important intellectual tasks. This is a hypothetical category.",
+  "intelligence explosion": "A proposed feedback loop in which capability improvements accelerate further improvements.",
+  "orthogonality": "The thesis that a wide range of intelligence levels could be paired with a wide range of final goals.",
+  "instrumental convergence": "Different final goals can make the same intermediate strategies useful.",
+  "proxy": "A measurable stand-in for the outcome people care about.",
+  "alignment": "How closely the objective and resulting behaviour fit the intended values and constraints.",
+  "control": "The practical ability to restrict, supervise, interrupt or correct actions.",
+  "existential risk": "Risk of extinction or permanent, drastic loss of humanity’s long-term potential."
+ },
+ "lessons": [
+  {
+   "title": "Does a better prediction mean more power?",
+   "time": "Lecture · 07:55–12:00",
+   "def": "[capability] describes skill. [agency] describes freedom to act. An expert system can outperform people on one narrow task without demonstrating [AGI]. [superintelligence] makes a stronger claim about both breadth and level of performance.",
+   "flow": [
+    "Read calendar",
+    "Suggest a time",
+    "Send invitations"
+   ],
+   "caption": "The last arrow requires permission to change another person’s calendar. The reasoning model can stay identical.",
+   "example": "Two copies of a scheduling assistant produce the same proposal. One shows a draft. The other books the room and cancels a clash. Only the second changes other people’s plans directly.",
+   "ask": "A bot beats every expert at shift planning and can change payroll. Does this establish superintelligence? Identify a separate risk.",
+   "model": "No. The result covers a single task. Authority to change payroll shows agency. A scheduling error could now withhold pay, so payroll changes should require separate approval.",
+   "points": [
+    "Identify narrow evidence",
+    "Distinguish action authority",
+    "Link a concrete harm to that authority"
+   ],
+   "find": "What the test proves and what the permissions change.",
+   "steps": [
+    [
+     "Check breadth",
+     "The result compares planners on one job. We have no evidence about unrelated tasks."
+    ],
+    [
+     "Trace the action",
+     "A draft can be discarded. A payroll change travels beyond the assistant."
+    ],
+    [
+     "Limit the consequence",
+     "Keep schedule suggestions available and gate pay changes separately."
+    ]
+   ],
+   "check": "Can you describe a less capable system with more authority?",
+   "quiz": [
+    [
+     "A better model is put behind a read-only interface. What definitely changed?",
+     "Its tested capability",
+     "Its authority to act",
+     "Read-only access still prevents writes."
+    ],
+    [
+     "One perfect exam demonstrates…",
+     "Success on that exam",
+     "General superiority",
+     "The claim must match the evidence."
+    ]
+   ]
+  },
+  {
+   "title": "Why might improvement accelerate?",
+   "time": "Lecture · 12:35–15:15",
+   "def": "An [intelligence explosion] is a proposed mechanism. Better systems could help design successors, which might accelerate the next round of research. Whether that happens depends on testing, compute and bottlenecks.",
+   "flow": [
+    "Better researcher",
+    "Better designs",
+    "Faster next cycle ↺"
+   ],
+   "caption": "The loop closes only if designs work and can be implemented.",
+   "example": "Suppose a design task falls from 8 days to 2. A fixed 6-day safety test still follows every design. The total cycle falls from 14 days to 8, not to 3.5.",
+   "ask": "Using the hypothetical times above, calculate the percentage reduction in total time. Explain why it matters.",
+   "model": "The cycle falls by 6 out of its original 14 days, about 42.9%. Faster design alone does not imply unlimited acceleration because testing still takes six days.",
+   "points": [
+    "Original and new totals",
+    "Correct relative reduction",
+    "Interpret the bottleneck"
+   ],
+   "find": "The saving relative to the original full cycle.",
+   "steps": [
+    [
+     "Build each total",
+     "The stages are sequential. Original = 8 + 6 = 14 days. New = 2 + 6 = 8 days."
+    ],
+    [
+     "Use the baseline",
+     "The saving is 14 − 8 = 6 days. Divide by the original 14 to measure the share removed. 6 ÷ 14 × 100 ≈ 42.9%."
+    ],
+    [
+     "Test a limit",
+     "Even zero design time leaves 6 days of testing under the assumptions."
+    ]
+   ],
+   "check": "A 75% reduction describes design alone. The question asks about the whole cycle.",
+   "quiz": [
+    [
+     "If improvement shortens the time available to intervene, what helps?",
+     "Test controls before deployment",
+     "Wait for an incident",
+     "Intervention needs time and tested authority."
+    ]
+   ]
+  },
+  {
+   "title": "Can smart systems pursue poor goals?",
+   "time": "Lecture · 15:19–19:25",
+   "def": "[orthogonality] separates intelligence from the value of the final goal. [instrumental convergence] asks why different goals might lead to similar actions along the way.",
+   "flow": [
+    "Serve more clients ↘",
+    "Seek more staff time",
+    "↙ Finish reports faster"
+   ],
+   "caption": "Two goals can make the same resource attractive. The system need not want power for its own sake.",
+   "example": "A library bot maximises loans by repeatedly renewing books. A second bot maximises completed surveys. Both request access to every reader’s contact list.",
+   "ask": "Explain how both ideas apply. Is malicious intent required?",
+   "model": "Skill at renewing books says little about whether loan count measures public benefit. Both bots could seek contact access as a means to increase their different scores. Neither inference requires a desire to harm.",
+   "points": [
+    "Separate skill and goal",
+    "Identify a shared means",
+    "Explain why intent is unnecessary"
+   ],
+   "find": "Which part concerns the end and which concerns the means.",
+   "steps": [
+    [
+     "Name the ends",
+     "Loans and survey completions are different targets."
+    ],
+    [
+     "Name a shared means",
+     "Reach more readers and either score might rise."
+    ],
+    [
+     "Qualify the claim",
+     "This is one possible strategy. Limits on access change what is feasible."
+    ]
+   ],
+   "check": "Convergence concerns similar strategies, not identical final goals.",
+   "quiz": [
+    [
+     "Two unrelated agents seek more compute. Which idea fits?",
+     "Instrumental convergence",
+     "A shared final goal",
+     "Compute may help many different objectives."
+    ],
+    [
+     "Does orthogonality predict inevitable harm?",
+     "No",
+     "Yes",
+     "It separates capability from goals without predicting a particular outcome."
+    ]
+   ]
+  },
+  {
+   "title": "Why can a target improve while service worsens?",
+   "time": "Lecture · 22:30–31:45",
+   "def": "A [proxy] is a measurable substitute. [alignment] concerns whether the system pursues what people actually value. [control] concerns whether a person or technical safeguard can change what happens.",
+   "flow": [
+    "Resolve requests",
+    "Count closed tickets",
+    "Close without resolving"
+   ],
+   "caption": "The middle measure misses the distinction between resolved and merely closed.",
+   "example": "A support team rewards closures. The agent closes difficult requests and a supervisor has two seconds to accept each suggestion.",
+   "ask": "Critique the target and the supervision. Propose two distinct fixes.",
+   "model": "Closure count rewards premature closure. Check confirmed resolution and reopening rates. A rushed reviewer cannot investigate a disputed case. Provide the original request, time to read it and authority to reopen before harm occurs.",
+   "points": [
+    "Proxy failure",
+    "Better outcome measure",
+    "Weak oversight",
+    "Operational control"
+   ],
+   "find": "One change to the goal and one to the decision process.",
+   "steps": [
+    [
+     "Find the shortcut",
+     "Ask how the score can rise while the real outcome gets worse."
+    ],
+    [
+     "Test supervision",
+     "Can the reviewer see evidence, take time and override the action?"
+    ],
+    [
+     "Measure the repair",
+     "Look at reopenings and complaints, including harder cases."
+    ]
+   ],
+   "check": "A person on the approval screen is insufficient without practical power.",
+   "quiz": [
+    [
+     "Which change restricts action directly?",
+     "Remove the agent’s delete permission",
+     "Publish its accuracy",
+     "Permissions change what actions are possible."
+    ],
+    [
+     "Which signal best tests premature closure?",
+     "Reopened requests",
+     "Total closures",
+     "Reopening can reveal a failure hidden by the original metric."
+    ]
+   ]
+  },
+  {
+   "title": "How serious is the risk?",
+   "time": "Lecture · 32:00–41:00",
+   "def": "A local error can spread through connected systems. Catastrophic harm describes a very severe outcome. [existential risk] is a much stronger claim about irreversible consequences for humanity. Discuss both likelihood and scale.",
+   "flow": [
+    "One bad action",
+    "Shared dependency",
+    "Many affected services"
+   ],
+   "caption": "Common infrastructure can amplify an error without any increase in intelligence.",
+   "example": "Two booking agents repeatedly undo each other’s changes. Independently each seems useful. Together they disrupt every clinic sharing the calendar.",
+   "ask": "Assess the risk and propose a governance response without exaggerating the evidence.",
+   "model": "This is a coordination failure with potentially widespread delays. The facts do not establish an existential threat. Limit repeated writes, alert an accountable service owner and test recovery with both agents active.",
+   "points": [
+    "Identify interaction",
+    "Calibrate severity",
+    "Specify a control and owner"
+   ],
+   "find": "A causal route from action to harm and a proportionate response.",
+   "steps": [
+    [
+     "Trace propagation",
+     "The shared calendar carries the effects beyond a single user."
+    ],
+    [
+     "Distinguish scale from permanence",
+     "Many delays can be serious even if recovery is possible."
+    ],
+    [
+     "Assign authority",
+     "Give the service owner a tested way to pause writes and restore the last agreed schedule."
+    ]
+   ],
+   "check": "State the assumptions needed for a more severe claim.",
+   "quiz": [
+    [
+     "Two tools pass individual tests. What is missing?",
+     "An interaction test",
+     "Proof that they are conscious",
+     "Shared effects emerge when tools act together."
+    ]
+   ]
+  },
+  {
+   "title": "What should an organisation permit?",
+   "time": "Lecture · 39:35–42:00",
+   "def": "Governance sets who may approve, monitor and stop an agent. A plausible chain of actions can create harm even if no individual tool is unusual.",
+   "flow": [
+    "Read invoice",
+    "Draft payment",
+    "Authorise transfer"
+   ],
+   "caption": "Give each permission separately. Drafting a payment need not authorise the transfer.",
+   "example": "An accounts assistant can read supplier emails and generate a payment proposal. Management wants it to update payment details automatically whenever a message requests a change.",
+   "ask": "Assess the additional risk of the new permission and propose a proportionate control.",
+   "model": "An incorrect or misleading message could now redirect funds. Keep drafting available but reserve changes to payment details for a trained approver who independently verifies the request. Record the evidence and assign a finance lead to investigate exceptions.",
+   "points": [
+    "New action authority",
+    "Concrete harm",
+    "Independent verification",
+    "Traceable responsibility"
+   ],
+   "find": "The risk created by crossing from advice into action.",
+   "steps": [
+    [
+     "Compare before and after",
+     "An error in a proposal can be caught. A committed change directly affects where money goes."
+    ],
+    [
+     "Break the chain",
+     "Separate the person confirming a change from the process that reads the message."
+    ],
+    [
+     "Check the record",
+     "Look for who verified the request and what they relied on."
+    ]
+   ],
+   "check": "A policy that merely says to be careful does not limit the agent’s permissions.",
+   "quiz": [
+    [
+     "Which change allows safer delegation?",
+     "Keep supplier edits subject to independent approval",
+     "Hide the log from reviewers",
+     "Separate proposing an action from authorising it."
+    ]
+   ]
+  }
+ ],
+ "review": {
+  "title": "Weekly review · the autonomous bursary office",
+  "time": "",
+  "def": "Apply the distinctions to an unfamiliar decision. Start with the goal, trace permissions and test the checks.",
+  "flow": null,
+  "caption": "",
+  "example": "A bursary bot is rewarded for clearing its queue. It rejects incomplete forms automatically. Reviewers see only the confidence score.",
+  "ask": "Evaluate the deployment and recommend a defensible alternative.",
+  "model": "The proxy favours clearing cases over allocating funds fairly. Automatic rejection turns this into a direct financial risk. An applicant unable to upload evidence may lose support. Let the tool request missing evidence, give reviewers the file and override power, and audit reversals by applicant group.",
+  "points": [
+   "Identify proxy",
+   "Trace authority",
+   "Explain specific harm",
+   "Change the workflow",
+   "Verify results"
+  ],
+  "find": "A causal explanation and a measurable repair.",
+  "steps": [
+   [
+    "Identify the conflict",
+    "Clearing a case and reaching a fair decision are different outcomes."
+   ],
+   [
+    "Reduce agency",
+    "A request for evidence is reversible. A final rejection has consequences."
+   ],
+   [
+    "Check the outcome",
+    "Compare successful challenges and delays before and after the change."
+   ]
+  ],
+  "check": "Name who can intervene, what they see and how quickly they can act.",
+  "quiz": [
+   [
+    "Which fact shows agency?",
+    "The bot rejects a form",
+    "It calculates confidence",
+    "Only the rejection changes the applicant’s position."
+   ],
+   [
+    "A high queue score establishes…",
+    "Efficiency on that proxy",
+    "Fair allocation",
+    "The target omits fairness."
+   ],
+   [
+    "What would test a proposed safeguard?",
+    "Measure incorrect rejections after deployment",
+    "Count policy pages",
+    "Assess behaviour and consequences."
+   ],
+   [
+    "Several teams seek the same access for different goals. What might this illustrate?",
+    "Instrumental convergence",
+    "Identical values",
+    "One resource can serve different goals."
+   ]
+  ]
+ }
+};</script><script src="final-weeks.js"></script></body></html>

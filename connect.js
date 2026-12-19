@@ -85,7 +85,14 @@ function contextFor(x){
 function offerOptions(today,assigned,queue){
  const area=$('optional')
  if(queue.length){
-  area.insertAdjacentHTML('beforeend','<p>Pip found sessions that won’t fit before the exams. Add availability or switch off extra practice in settings. You can also use a short review while keeping your plan.</p><button id=adjust>Adjust availability</button> <button id=reviewNow>Short review</button>')
+ const newWeeks=queue.filter(x=>x.m===2&&!x.bonus&&x.r>=9)
+ if(newWeeks.length){
+ const b=document.createElement('button')
+ b.textContent='Schedule Ethics Week '+(newWeeks[0].r+1)
+ b.onclick=()=>editSession(newWeeks[0])
+ area.append(b)
+ }
+  area.insertAdjacentHTML('beforeend','<p>Some sessions still need a date. Use Timetable → Edit to place them. Add availability or switch off extra practice in settings. You can also use a short review while keeping your plan.</p><button id=adjust>Adjust availability</button> <button id=reviewNow>Short review</button>')
   $('adjust').onclick=setup
   $('reviewNow').onclick=()=>$('launch44').click()
  }

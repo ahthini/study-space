@@ -1,4 +1,4 @@
-const ranges=['55–75 75–100 60–85 70–95 60–80 65–90 70–95 80–105 100–135 110–150','75–105 60–85 65–90 60–85 70–95 75–100 105–140 90–120 80–110 85–115 95–125','55–80 65–90 60–85 65–90 55–75 60–85 55–80 60–85 55–80']
+const ranges=['55–75 75–100 60–85 70–95 60–80 65–90 70–95 80–105 100–135 110–150','75–105 60–85 65–90 60–85 70–95 75–100 105–140 90–120 80–110 85–115 95–125','55–80 65–90 60–85 65–90 55–75 60–85 55–80 60–85 55–80 35–50 40–55']
 const timesFor=x=>x.bonus?'60–90':ranges[x.m].split(' ')[x.r]
 const palette=[['Midnight',1],['Forest',5],['Ocean',10],['Plum',15],['Sunset',20],['Final glow',25]]
 const ls=localStorage
@@ -36,17 +36,23 @@ function enhance(all,today){
  if(level>prior)$('coach').querySelector('button').click()
  const goal=completed[0]||slots[0]
  const moments=completed.filter(valid)
- const next=reviews[0]
+ const next=reviews.find(x=>!get('later54')[today]?.includes(x.key))
  const energy=get('energy',{})[today]||'Normal'
  const short=energy==='Low'
  const recommendation=exam.length?'Exam day · '+exam.map(m=>names[m]).join(' + ')+'. Use the library for a short recap.':next?(next.miss?'Retry a missed question':'A review is due')+' · '+names[next.m]+' · '+next.title:short?'Try one short question, then take a break.':slots.length?'Start with '+names[slots[0].m]+' · '+slots[0].title:goal?'Your planned work is done. Take a break.':'No tasks due. Pick a guide if you feel like studying.'
  $('optional').innerHTML='<details><summary>Optional practice · '+reviews.length+' due</summary><label>Energy <select id="energy"><option>Low</option><option>Normal</option><option>Motivated</option></select></label><p><em>Pip recommends</em><br>'+esc(recommendation)+'</p><button id=quick>Quick practice</button> <button data-room>Focus with Pip</button></details>'
+ if(next&&!exam.length){
+ const b=document.createElement('button')
+ b.textContent='Later'
+ b.onclick=()=>{ls.later54=JSON.stringify({[today]:[...(get('later54')[today]||[]),next.key]});render();$('optional').querySelector('details').open=true}
+ $('optional').querySelector('details').append(b)
+ }
  $('energy').value=energy
  $('energy').onchange=e=>{ls.energy=JSON.stringify({[today]:e.target.value});render();$('optional').querySelector('details').open=true}
  $('quick').textContent=energy==='Motivated'?'Mixed challenge':short?'One question':'Quick practice'
  $('quick').onclick=()=>{
  if(energy==='Motivated'&&!exam.length){window.classMix(all.filter(valid).map(x=>[0,10,21][x.m]+x.r));return}
- const x=exam.length?all.find(g=>exam.includes(g.m)):moments[0]||slots.find(valid)||all.find(valid)
+ const x=exam.length?all.find(g=>exam.includes(g.m)&&!g.bonus):moments[0]||slots.find(valid)||all.find(valid)
  const k=(!exam.length&&next?.key)||(x?'W'+([0,10,21][x.m]+x.r):null)
  if(k&&window.practiceTopic)window.practiceTopic(k);else $('launch44').click()
  }
@@ -158,6 +164,10 @@ function initSpace(){
  $('vision').value='';$('remember').checked=false
  $('question').value='';open('tutor')
  }
+ $('tutor').querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{
+ if($('send').disabled)return
+ $('question').value=b.dataset.prompt;$('send').click()
+ })
  $('mark').onclick=()=>{
  if(!$('question').value.trim()&&!$('vision').files.length){$('reply').textContent='Enter your attempt or attach a photo first.';return}
  $('question').value='Review my attempt against the selected question. Give one strength, one correction and an example answer. Only estimate marks if a rubric is supplied. '+$('question').value

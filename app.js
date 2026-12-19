@@ -111,6 +111,12 @@ function render(){
  return '<section><em>'+names[m]+' · '+pretty(profile.dates[m])+'</em><h2>'+esc(data[m][0])+'</h2><progress value="'+count+'" max="'+list.length+'"></progress>'+count+' / '+list.length+' workbooks</section>'
  }).join('')+'</div>'+(queue.length?'<details open><summary>'+queue.length+' unscheduled · check availability</summary>'+queue.map(row).join('')+'</details>':'')+'<details open><summary>Upcoming sessions</summary>'+assigned.filter(x=>x.date!==today).map(row).join('')+'</details><details><summary>Workbook library</summary>'+all.map(row).join('')+'</details>'
  const library=$('dashboard').lastElementChild
+ library.insertAdjacentHTML('afterbegin','<label>Find a workbook <input type=search id=search54 placeholder="Module or title"></label>')
+ library.querySelector('summary')&&library.prepend(library.querySelector('summary'))
+ $('search54').oninput=e=>{
+ const text=e.target.value.trim().toLowerCase()
+ library.querySelectorAll('.line').forEach(row=>row.hidden=!row.textContent.toLowerCase().includes(text))
+ }
  const optional=practiceSets().filter(x=>profile.modules.includes(x.m)&&!all.some(g=>g.url===x.url))
  if(optional.length)library.insertAdjacentHTML('beforeend','<h3>Extra practice</h3>'+optional.map(x=>'<div class=line><button data-open="'+x.id+'">'+names[x.m]+' · '+x.title+'</button></div>').join(''))
  enhance(all,today)

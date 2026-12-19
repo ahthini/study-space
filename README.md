@@ -67,7 +67,7 @@ For a one-off session, skip Setup and use the **Start Study Space** launcher ins
 
 ## Build your first plan
 
-A new student starts at Level 1 with 0 XP. Open **Workbook library** for the subjects you select. The complete collection has 30 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
+A new student starts at Level 1 with 0 XP. Open **Workbook library** for the subjects you select. The complete collection has 32 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
 
 ![Setup screen with a fictional student named Sam](docs/setup.png)
 
@@ -95,8 +95,8 @@ Your plan updates as you finish work. Choose start times outside work and other 
 
 ### Quick revision and recall
 
-- **Exam day recap** on each module card opens a short overview. Pick a week for the explanation, a self-check with a hidden answer and a link to the full guide. There are 10 FML weeks, 11 CV weeks including Week 0 and 9 Ethics weeks.
-- **Just one question** starts a single recall card. **Revision feed** uses your energy setting in Optional practice and prioritises recent mistakes and upcoming topics. You can filter by module. Answering a card counts towards the recall streak. The first attempt on each card resets daily.
+- **Exam day recap** on each module card opens a short overview. Pick a week for the explanation, a self-check with a hidden answer and a link to the full guide. There are 10 FML weeks, 11 CV weeks including Week 0 and 11 Ethics weeks.
+- **Read lesson** on a recall card opens the corresponding workbook. Swipe up after answering or tap Next. **Just one question** starts a single recall card. **Revision feed** uses your energy setting in Optional practice and prioritises recent mistakes and upcoming topics. You can filter by module. Answering a card counts towards the recall streak. The first attempt on each card resets daily.
 - Open **Walk me through it** in a guide and select **Ask Pip to explain each step** for help with that example. The written walkthrough works without an AI model. **Sidebar** and **Dim** adjust the reader. **How to** includes a light mode switch.
 
 ### Changing your timetable
@@ -171,4 +171,4 @@ Skip this section if you only want the workbooks, practice questions and timer.
 | Progress looks empty | Check the browser profile and address first. Restore your personal backup if needed. |
 | Ask Pip is unavailable | Check that Ollama is running and the named model finished downloading. The rest of the app works independently. |
 
-This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics includes weeks 1–9. Check later teaching material separately. Original university PDFs and recordings are excluded.
+This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics covers Weeks 1–11. Week 10 covers superintelligence and agents. Week 11 is a policy critique workshop. Both include original practice based on lecture topics. The recordings are private and are not distributed. Existing timetables keep saved dates. Use **Timetable → Edit** to place new weeks listed as unscheduled, or preview **Rebalance**. Original university PDFs and recordings are excluded.

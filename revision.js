@@ -3,6 +3,7 @@ const dayNo=d=>Date.parse(d)/86400000
 const weekName=(m,r)=>'Week '+(r+(m===1?0:1))
 function panel(title,content){
  const box=$('revision')
+ box.ontouchstart=box.ontouchend=null
  box.innerHTML='<header><h2>'+esc(title)+'</h2><button data-close>Close</button></header>'+content
  if(!box.open)box.showModal()
  box.scrollTop=0
@@ -14,7 +15,7 @@ function recap(m,r=-1){
  <article><em>${weekName(m,i)}</em><h3>${esc(title)}</h3><p>${esc(idea)}</p><p><b>${esc(rule)}</b></p>
  ${r<0?'<button data-week="'+i+'">Review '+weekName(m,i)+'</button>':
  '<p>'+esc(detail)+'</p><details><summary>'+esc(q)+'</summary>'+esc(a)+'</details><button id=fullBook>Open full guide</button>'}</article>`).join('')
- const box=panel(names[m]+' · Exam day recap',`<p>${pretty(profile.dates[m])} · ${esc(profile.examTimes?.[m]||'')} ${m===2?' · Covers weeks 1–9':''}</p>
+ const box=panel(names[m]+' · Exam day recap',`<p>${pretty(profile.dates[m])} · ${esc(profile.examTimes?.[m]||'')} ${m===2?' · Covers weeks 1–11':''}</p>
  <select aria-label="Recap week" id=scanWeek><option value="-1">All weeks · quick scan</option>${list.map(([title],i)=>'<option value="'+i+'">'+weekName(m,i)+' · '+esc(title)+'</option>').join('')}</select>
  ${html}${r>=0?'<button data-week="-1">All weeks</button> '+(r?'<button data-week="'+(r-1)+'">Previous</button> ':'')+(r+1<list.length?'<button data-week="'+(r+1)+'">Next week →</button>':''):''}`)
  $('scanWeek').value=r
@@ -52,9 +53,13 @@ function feed(count=5,module=-1){
   <article><em>${names[c.m]} · ${weekName(c.m,c.r)}</em><h3>${esc(c.q)}</h3>
   ${opts.map((s,j)=>'<button class=choice53 data-choice="'+j+'">'+esc(s)+'</button>').join('')}
   <p id=feedback53 role=status>${c.age?'First try today · 10 XP for a correct answer':'Practice only · already attempted today'}</p>
-  <button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button> <button id=review53>Review week</button></article>`)
+  <button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button> <button id=review53>Review week</button> <button id=lesson54>Read lesson</button></article>`)
   $('subject53').value=module
   $('subject53').onchange=e=>feed(count,+e.target.value)
+  $('lesson54').onclick=()=>{box.close();document.querySelector('[data-open="'+c.m+'-'+c.r+'"]').click()}
+  let startY
+  box.ontouchstart=e=>{startY=e.touches[0].clientY}
+  box.ontouchend=e=>{if(startY-e.changedTouches[0].clientY>65&&box.scrollHeight<=box.clientHeight+1)$('next53')?.click()}
   $('review53').onclick=()=>recap(c.m,c.r)
   box.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
    box.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true)
@@ -106,6 +111,13 @@ function revisionUI(all,today,queue){
  })
  const agenda=document.querySelector('#dashboard section h2')
  if(agenda){
+ const pending=scheduled.filter(s=>s.date===today)
+ if(pending.length){
+ const defer=document.createElement('button')
+ defer.textContent='Move today’s remaining slots'
+ defer.onclick=()=>{workload();$('work53').querySelectorAll('[type=time]').forEach(t=>t.value='');$('work53').requestSubmit()}
+ $('optional').querySelector('details').append(defer)
+ }
  const adjust=document.createElement('button')
  adjust.textContent='Adjust workload';adjust.onclick=()=>workload()
  agenda.append(' ',adjust)
@@ -148,11 +160,20 @@ function initRevision(){
  light.onclick=()=>{ls.light53=ls.light53==='yes'?'no':'yes';setLight()}
  $('guide').append(light);setLight()
  $('planner').onclick=()=>planner()
+ $('help54').oninput=()=>{
+ const term=$('help54').value.toLowerCase().trim()
+ let count=0
+ for(const el of $('guide').querySelectorAll(':scope > p:not(#none54),:scope > div,:scope > button:not([data-close])')){
+ el.hidden=(el.id==='pairing'&&!localPC)||!el.textContent.toLowerCase().includes(term)
+ if(!el.hidden)count++
+ }
+ $('none54').hidden=count!==0
+ }
  $('dim').onclick=()=>{
   const dim=$('book').classList.toggle('dim53')
   $('dim').setAttribute('aria-pressed',dim);$('dim').textContent=dim?'Brighten':'Dim'
  }
- $('guide').insertAdjacentHTML('beforeend','<p>Use Timetable to move sessions, import a PDF or download reminders. Open Exam day recap on a module card. Revision feed prioritises missed cards and today’s lessons. Select Walk me through it inside a workbook for inline Pip help.</p>')
+ $('guide').insertAdjacentHTML('beforeend','<p>Sidebar · In guides with a side menu, select Sidebar in the workbook toolbar to hide or show the lesson list.</p><p>Revision feed · Swipe up after answering, or press Next. Read lesson opens the linked workbook. Later hides a practice suggestion for today.</p><p>Calendar reminders · Import the ICS download into your calendar. Import PDF stores private papers on the computer. Keep a separate copy of each paper.</p><p>Sync · Wait for Synced before switching devices. The computer works offline while its launcher is running. The phone needs a connection to that computer.</p><p>Use Timetable to move sessions, import a PDF or download reminders. Open Exam day recap on a module card. Revision feed prioritises missed cards and today’s lessons. Select Walk me through it inside a workbook for inline Pip help.</p>')
 }
 
 function readerTools(doc){

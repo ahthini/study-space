@@ -75,3 +75,6 @@ body.light53[data-skin]{--base:#f1f3ff;--panel:#fff;--soft:#e6eaff;--accent:#4c3
 .light53 button:hover,.light53 button.primary{background:#5742cb;color:white}
 .light53 :is(#studio,#lab44){color-scheme:dark;background:#20213b;color:white}
 .light53 :is(#studio,#lab44) :is(p,small,em){color:#e2e5ff}
+#dashboard .line[hidden],#guide [hidden]{display:none!important}
+#search54,#help54{display:block;width:100%;margin:9px 0 18px}
+#optional button{margin:4px}
