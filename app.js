@@ -1,0 +1,104 @@
+const names=['FML','CV','Ethics'], $=id=>document.getElementById(id)
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const store='studySpace.v1'
+let profile=JSON.parse(localStorage.getItem(store)||'null')
+const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
+const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
+const pretty=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})
+const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
+function setup(){
+ $('dashboard').hidden=$('controls').hidden=true
+ $('setup').hidden=false
+ $('cancel').hidden=!profile
+ $('nickname').value=profile?.name||''
+ $('off').value=profile?.off.join(', ')||''
+ $('modules').innerHTML=data.map(([title],m)=>'<div class=line><label><input type=checkbox id=m'+m+' '+(profile?.modules.includes(m)?'checked':'')+'> '+esc(title)+'</label><input aria-label="'+names[m]+' exam date" type=date id=d'+m+' value="'+(profile?.dates[m]||'2027-01-'+[11,15,26][m])+'"></div>').join('')
+ $('week').innerHTML=[1,2,3,4,5,6,0].map(i=>'<div class=line><label>'+days[i]+'</label>'+[0,1].map(j=>'<input aria-label="'+days[i]+' slot '+(j+1)+'" type=time id=t'+i+j+' value="'+(profile?profile.times[i][j]||'':i%6===0?['10:00','15:00'][j]:j?'':'18:30')+'">').join('')+'</div>').join('')
+}
+$('setup').onsubmit=e=>{
+ e.preventDefault()
+ const name=$('nickname').value.trim(),modules=[0,1,2].filter(i=>$('m'+i).checked),dates=names.map((_,i)=>$('d'+i).value)
+ const times=days.map((_,i)=>[0,1].map(j=>$('t'+i+j).value).filter(Boolean).sort())
+ const off=$('off').value.split(',').map(s=>s.trim()).filter(Boolean)
+ const fail=s=>$('error').textContent=s
+ if(!name||!modules.length||modules.some(m=>!dates[m]))return fail('Enter a name and select at least one module with its exam date.')
+ if(!times.flat().length||times.some(t=>t.length===2&&mins(t[1])-mins(t[0])<60))return fail('Choose at least one start time and separate sessions by an hour.')
+ if(off.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||iso(new Date(s+'T12:00'))!==s))return fail('Use YYYY-MM-DD for days off, separated by commas.')
+ profile={name,modules,dates,times,off,done:profile?.done||{}}
+ save();location.reload()
+}
+function save(){localStorage.setItem(store,JSON.stringify(profile))}
+function guides(p){return p.modules.flatMap(m=>data[m][2].map(([title,url],r)=>({title,url,m,r,id:m+'-'+r})))}
+function plan(p,now=new Date()){
+ const queue=guides(p).filter(x=>!p.done[x.id]).sort((a,b)=>p.dates[a.m].localeCompare(p.dates[b.m])||a.r-b.r)
+ const slots=[],d=new Date(now),today=iso(now)
+ d.setHours(12,0,0,0)
+ for(let n=0;n<730&&queue.length;n++){
+  const date=iso(d),times=p.times[d.getDay()]
+  d.setDate(d.getDate()+1)
+  if(p.off.includes(date)||p.modules.some(m=>p.dates[m]===date))continue
+  const eve=p.modules.filter(m=>p.dates[m]===iso(d))
+  for(const time of times){
+   if(date===today&&mins(time)<now.getHours()*60+now.getMinutes())continue
+   if(Object.values(p.done).some(v=>v===date+' '+time))continue
+   if(Object.values(p.done).filter(v=>v.startsWith(date)).length+slots.filter(s=>s.date===date).length>=2)continue
+   slots.push({date,time,eve})
+  }
+  if(p.modules.every(m=>date>=p.dates[m]))break
+ }
+ // Reserve exam eves, then allocate ordinary slots in deadline order.
+ const assigned=[]
+ for(const special of [true,false])for(const slot of slots){
+  if(Boolean(slot.eve.length)!==special)continue
+  const j=queue.findIndex(x=>slot.date<p.dates[x.m]&&(!special||slot.eve.includes(x.m)))
+  if(j>=0)assigned.push({...slot,...queue.splice(j,1)[0]})
+ }
+ assigned.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))
+ for(const m of p.modules){
+  const items=guides(p).filter(x=>x.m===m&&!p.done[x.id])
+  for(const x of assigned.concat(queue))if(x.m===m)Object.assign(x,items.shift())
+ }
+ return {assigned,queue}
+}
+let current,scheduled=[]
+function toggle(id){
+ if(profile.done[id])delete profile.done[id]
+ else{
+ const today=iso(new Date()),slot=scheduled.find(x=>x.id===id&&x.date===today)
+ profile.done[id]=today+' '+(slot?.time||'extra')
+ }
+ save();render()
+}
+function render(){
+ $('setup').hidden=true
+ $('dashboard').hidden=$('controls').hidden=false
+ const {assigned,queue}=plan(profile),today=iso(new Date()),all=guides(profile)
+ scheduled=assigned
+ const row=x=>'<div class=line><small>'+(x.date?pretty(x.date)+' · '+x.time+'<br>':'')+names[x.m]+'</small><button data-open="'+x.id+'">'+esc(x.title)+'</button><input aria-label="Complete '+x.id+'" type=checkbox data-done="'+x.id+'" '+(profile.done[x.id]?'checked':'')+'></div>'
+ $('dashboard').innerHTML='<em>'+pretty(today)+'</em><h1>Hi, '+esc(profile.name)+'</h1><section><h2>Today’s agenda</h2>'+(assigned.filter(x=>x.date===today).map(row).join('')||'<p>No more scheduled starts today.</p>')+all.filter(x=>profile.done[x.id]?.startsWith(today)).map(row).join('')+'</section><div class=grid>'+profile.modules.map(m=>{
+ const list=all.filter(x=>x.m===m),count=list.filter(x=>profile.done[x.id]).length
+ return '<section><em>'+names[m]+' · '+pretty(profile.dates[m])+'</em><h2>'+esc(data[m][0])+'</h2><progress value="'+count+'" max="'+list.length+'"></progress>'+count+' / '+list.length+' workbooks</section>'
+ }).join('')+'</div>'+(queue.length?'<details open><summary>'+queue.length+' unscheduled · check availability</summary>'+queue.map(row).join('')+'</details>':'')+'<details open><summary>Upcoming sessions</summary>'+assigned.filter(x=>x.date!==today).map(row).join('')+'</details><details><summary>Workbook library</summary>'+all.map(row).join('')+'</details>'
+}
+$('dashboard').onclick=e=>{
+ const {open,done}=e.target.dataset
+ if(done)toggle(done)
+ if(open){
+ current=guides(profile).find(x=>x.id===open)
+ $('book').src=current.url
+ $('finish').textContent=profile.done[open]?'Undo completion':'Mark complete'
+ $('reader').showModal()
+ }
+}
+$('finish').onclick=()=>{toggle(current.id);$('reader').close()}
+$('back').onclick=()=>$('reader').close()
+$('reader').onclose=()=>{$('book').src='about:blank'}
+window.addEventListener('message',e=>{if(e.source===$('book').contentWindow&&e.data==='home')$('reader').close()})
+$('edit').onclick=setup
+$('cancel').onclick=render
+if(profile){
+ render()
+ const js=document.createElement('script');js.src='practice.js';document.body.append(js)
+ let day=iso(new Date())
+ setInterval(()=>{if(day!==iso(new Date())&&$('setup').hidden){day=iso(new Date());render()}},30000)
+}else setup()

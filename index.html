@@ -1,0 +1,24 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Study Space</title>
+<link rel=stylesheet href="practice.css">
+<style>
+*{box-sizing:border-box}body{color-scheme:dark;color:#f5f4ff;background:#131426;font:16px/1.55 system-ui;margin:auto;max-width:1020px;padding:clamp(12px,4vw,38px)}
+header,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+header{margin-bottom:32px}strong{font-size:21px}em{font-style:normal;color:#89efcf}section,form,details{background:#20213b;padding:clamp(16px,3vw,28px);border-radius:20px;margin:16px 0}h1,h2,p{margin:0 0 12px}h1{letter-spacing:-.04em;font-size:clamp(25px,4vw,36px)}h2{font-size:19px}p,small{color:#c1c2df}
+button,input,select{color:inherit;font:inherit;background:#303153;border:1px solid #53547b;padding:9px;border-radius:11px;min-height:44px;max-width:100%}button,summary{cursor:pointer;font-weight:650}button:hover,button.primary{background:#6445d8}input[type=checkbox]{width:21px;min-height:21px;vertical-align:middle;accent-color:#86e9cd}
+.line{border-top:1px solid #404264;padding:11px 0}.line label,.line button{flex:1;text-align:left}.line button{background:none;border:none;padding:4px}.line button:hover{text-decoration:underline}
+#setup{max-width:690px;margin:auto}#setup h2{margin-top:25px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}progress{width:100%;accent-color:#86e9cd}dialog#reader{padding:6px;border:none;background:#19192e;width:100%;max-width:100%;height:100dvh;max-height:100%}iframe{width:100%;height:calc(100% - 60px);border:none;margin-top:8px}#error{color:#ffce83}
+</style>
+<header><strong><em>✦</em> Study Space</strong><nav id=controls hidden><button id=launch44>Practice Room</button><button id=edit>My settings</button></nav></header>
+<form id=setup>
+<h1>Build your study plan</h1><p>Your settings and progress stay in this browser. Use a separate browser profile on shared devices.</p>
+<label>First name or nickname <input id=nickname required maxlength=35 autocomplete=given-name></label>
+<h2>Which modules are you revising?</h2><p>Choose up to three and check your exam dates.</p><div id=modules></div>
+<h2>When can you study?</h2><p>Set one or two start times per day. Clear both times for a day off. Leave at least one hour between starts.</p><div id=week></div>
+<label>Additional days off <input id=off placeholder="2026-12-25, 2027-01-01"></label>
+<p id=error role=alert></p><button class=primary>Build my timetable</button> <button id=cancel type=button hidden>Cancel</button>
+</form>
+<main id=dashboard hidden></main>
+<dialog id=reader><button id=back>← Dashboard</button> <button id=finish>Mark complete</button><iframe id=book title="Revision guide"></iframe></dialog>
+<dialog id=lab44 aria-label="Practice Room"></dialog>
+<style>[hidden]{display:none!important}</style>
+<script src="modules.js"></script><script src="app.js"></script></html>
