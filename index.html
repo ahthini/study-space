@@ -10,14 +10,14 @@ button,input,select{color:inherit;font:inherit;background:#303153;border:1px sol
 </style>
 <header><strong>✦ Study Space</strong><nav id=controls hidden><button data-room>Study Room</button><button id=launch44>Practice Room</button><button id=edit>My settings</button></nav><button id=help>How to</button></header>
 <form id=setup>
-<button type=button data-pip aria-label="Say hello to Pip"></button><em>Hi, I’m Pip!</em><h1>Build your study plan</h1><p>Your settings and progress stay in this browser. Use a separate browser profile on shared devices.</p>
+<button type=button data-pip aria-label="Say hello to Pip"></button><em>Hi, I’m Pip!</em><h1>Build your study plan</h1><p>Your plan syncs to this computer. Use separate computer accounts if you share a laptop.</p>
 <label>First name or nickname <input id=nickname required maxlength=35 autocomplete=given-name></label>
 <h2>Which modules are you revising?</h2><p>Choose up to three and check your exam dates.</p><div id=modules></div>
 <h2>When can you study?</h2><p>Set one or two start times per day. Clear both times for a day off. Leave at least one hour between starts.</p><div id=week></div>
-<label>Additional days off <input id=off placeholder="2026-12-25, 2027-01-01"></label>
+<label><input type=checkbox id=drills> Schedule extra maths and exam practice</label><label>Additional days off <input id=off placeholder="2026-12-25, 2027-01-01"></label>
 <p id=error role=alert></p><button class=primary>Build my timetable</button> <button type=button data-import>Restore backup</button> <button id=cancel type=button hidden>Cancel</button>
 </form>
-<main id=dashboard hidden></main>
+<small id=status></small><main id=dashboard hidden></main>
 <dialog id=reader><div class=tools><button id=back>← Dashboard</button> <button id=finish>Mark complete</button><button data-room id=miniClock>25:00</button><button id=play37></button><input id=level37 type=range aria-label="Volume"><output id=value37></output><button id=ask>Ask Pip</button></div><iframe id=book title="Revision guide"></iframe></dialog>
 <dialog id=lab44 aria-label="Practice Room"></dialog>
 <style>[hidden]{display:none!important}</style>
@@ -26,7 +26,7 @@ button,input,select{color:inherit;font:inherit;background:#303153;border:1px sol
 <select id=scene36 aria-label="Sound"><option value=rain>Soft rain</option><option value=fire>Fireplace</option><option value=sea>Ocean waves</option><option value=cafe>Coffee shop</option></select> <button id=sound36>Play sound</button>
 <p><label>Volume <input type=range id=volume36 value=30></label> <output id=value36></output></p><output id=error36></output></div></dialog>
 <dialog id=guide><button data-close>Close</button><h1>Using Study Space</h1><p>Choose your subjects and weekly start times in My settings. Each start reserves one workbook. Check the suggested duration before planning your day.</p><p>Tap a title to read. Complete all lesson checkboxes or use Mark complete. Optional practice never takes a timetable slot. Missed work rolls forward when a new day begins.</p><p>Use Practice Room for guided maths, written questions and interactive diagrams. Return to the mistake bank on a later day. Use Study Room for focus sessions and sounds.</p><p>Earn 25 XP per workbook tick, 100 more for all lesson checks, and quiz XP for correct first attempts. Unticking removes the corresponding credit. Levels unlock dashboard themes.</p><p>For optional local AI, run Ollama with a local model and start the app with start.py. Select text in a lesson and press Ask Pip. Check any advice against your course materials.</p>
-<button id=export>Save backup</button> <button data-import>Restore backup</button></dialog>
-<dialog id=tutor><button data-close>Close</button><h2>Ask Pip</h2><p id=ref></p><textarea id=question rows=4 maxlength=800 placeholder="Which step is confusing?"></textarea><button id=send>Ask about this</button><p role=status id=reply></p></dialog>
+<div id=pairing><details id=phone><summary>Connect a phone</summary><p>Connect both devices to your own Tailscale account. Use your phone camera to scan the private code. This gives that browser access to your progress and local tutor.</p><button data-pair="on">Enable and show QR</button> <button data-pair="off">Disconnect all phones</button><p id=code></p></details></div><button id=export>Save backup</button> <button data-import>Restore backup</button></dialog>
+<dialog id=tutor><button data-close>Close</button><h2>Ask Pip</h2><p id=ref></p><textarea id=question rows=4 maxlength=800 placeholder="Which step is confusing?"></textarea><label>Optional screenshot or handwritten work <input id=vision type=file accept="image/png,image/jpeg,image/webp"></label><label><input type=checkbox id=remember> Remember this question for this topic</label><button id=mark>Give practice feedback</button> <button id=send>Ask about this</button><p role=status id=reply></p></dialog>
 <input type=file id=restore accept=".json" hidden><div id=toast role=status hidden></div>
-<script src="modules.js"></script><script src="pip.js"></script><script src="features.js"></script><script src="app.js"></script><script src="sounds.js"></script></html>
+<script src="modules.js"></script><script src="pip.js"></script><script src="features.js"></script><script src="connect.js"></script><script src="app.js"></script><script src="sounds.js"></script></html>

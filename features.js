@@ -1,10 +1,10 @@
 const ranges=['55–75 75–100 60–85 70–95 60–80 65–90 70–95 80–105 100–135 110–150','75–105 60–85 65–90 60–85 70–95 75–100 105–140 90–120 80–110 85–115 95–125','55–80 65–90 60–85 65–90 55–75 60–85 55–80 60–85 55–80']
-const timesFor=x=>ranges[x.m].split(' ')[x.r]
+const timesFor=x=>x.bonus?'60–90':ranges[x.m].split(' ')[x.r]
 const palette=[['Midnight',1],['Forest',5],['Ocean',10],['Plum',15],['Sunset',20],['Final glow',25]]
 const ls=localStorage
 const get=(k,f={})=>JSON.parse(ls.getItem(k)||'null')??f
 function xp(){
- return Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
+ return (profile.carryXP||0)+Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
 }
 let toastTimer
 function notify(text){
@@ -27,7 +27,7 @@ function enhance(all,today){
  const slots=scheduled.filter(x=>x.date===today),completed=all.filter(x=>profile.done[x.id]?.startsWith(today))
  const exam=profile.modules.filter(m=>profile.dates[m]===today)
  const eve=profile.modules.filter(m=>Date.parse(profile.dates[m])-Date.parse(today)===86400000)
- const valid=x=>profile.dates[x.m]>today&&(!eve.length||eve.includes(x.m))
+ const valid=x=>!x.bonus&&profile.dates[x.m]>today&&(!eve.length||eve.includes(x.m))
  const reviews=all.filter(valid).flatMap(x=>['W','N'].map(t=>{const key=t+([0,10,21][x.m]+x.r);return {...x,key,...get('@lab44/'+key)}})).filter(x=>x.due<=Date.parse(today)/86400000).sort((a,b)=>Number(!!b.miss)-Number(!!a.miss)||a.due-b.due)
  const target=slots.length+completed.length,percent=target?Math.round(100*completed.length/target):0
  const focus=get('focus')[today]||0
@@ -63,7 +63,7 @@ function enhance(all,today){
  const dt=iso(d),day=document.createElement('div'),events=scheduled.filter(x=>x.date===dt)
  day.textContent=d.getDate()
  if(dt===today)day.className='today'
- for(const m of profile.modules.filter(m=>profile.dates[m]===dt))day.insertAdjacentHTML('beforeend','<small>'+names[m]+' exam</small>')
+ for(const m of profile.modules.filter(m=>profile.dates[m]===dt))day.insertAdjacentHTML('beforeend','<small>'+names[m]+' '+esc(profile.examTimes?.[m]||'')+' exam</small>')
  for(const x of events)day.insertAdjacentHTML('beforeend','<button data-open="'+x.id+'" title="'+x.time+'">'+names[x.m]+'</button>')
  grid.append(day);d.setDate(d.getDate()+1)
  }
@@ -90,10 +90,11 @@ function initSpace(){
  $('book').onload=()=>{
  const doc=$('book').contentDocument
  if(!doc)return
- const x=guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
+ const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
  if(!x)return
  current=x
  $('finish').textContent=profile.done[x.id]?'Undo completion':'Mark complete'
+ if(x.bonus)return
  const check=()=>{
  const ticks=[...doc.querySelectorAll(['input[data-complete]','input[data-section]','input.master-tick[data-save]'][x.m])]
  if(!ticks.length)return
@@ -107,10 +108,12 @@ function initSpace(){
  doc.addEventListener('change',()=>setTimeout(check,100))
  doc.addEventListener('click',()=>setTimeout(check,120))
  }
+ $('guide').insertAdjacentHTML('beforeend',' <button id=forget>Forget remembered questions</button>')
+ $('forget').onclick=()=>{ls.removeItem('pipNotes');$('forget').textContent='Questions cleared'}
  $('reader').addEventListener('close',()=>{if(profile)render()})
  $('export').onclick=()=>{
  const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'study-space-1',values:{...ls}})],{type:'application/json'}))
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'study-space-1',values:snapshot()})],{type:'application/json'}))
  a.download='study-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
  }
  $('restore').onchange=async()=>{
@@ -120,7 +123,7 @@ function initSpace(){
  if(format!=='study-space-1'||!p.modules.length||!p.modules.every(m=>[0,1,2].includes(m))||!Object.values(values).every(x=>typeof x==='string'))throw Error()
  if(!confirm('Replace this browser’s Study Space data? Only load a backup you created yourself.'))return
  const old={...ls}
- try{ls.clear();for(const [k,v] of Object.entries(values))ls.setItem(k,v)}catch(err){ls.clear();for(const [k,v] of Object.entries(old))ls.setItem(k,v);throw err}
+ try{ls.clear();if(old[marker])ls[marker]=old[marker];for(const [k,v] of Object.entries(values))ls.setItem(k,v)}catch(err){ls.clear();if(old[marker])ls[marker]=old[marker];for(const [k,v] of Object.entries(old))ls.setItem(k,v);throw err}
  location.reload()
  }catch{alert('Unable to restore this backup.')}
  }
@@ -147,16 +150,23 @@ function initSpace(){
  const doc=$('book').contentDocument
  $('ref').textContent=(doc.getSelection().toString()||doc.title).slice(0,1200)
  $('reply').textContent='Uses your own local Ollama model. See How to for setup.'
+ $('vision').value='';$('remember').checked=false
  $('question').value='';open('tutor')
  }
+ $('mark').onclick=()=>{
+ if(!$('question').value.trim()&&!$('vision').files.length){$('reply').textContent='Enter your attempt or attach a photo first.';return}
+ $('question').value='Review my attempt against the selected question. Give one strength, one correction and an example answer. Only estimate marks if a rubric is supplied. '+$('question').value
+ $('send').click()
+ }
  $('send').onclick=async()=>{
- if(!$('question').value.trim())return
- $('send').disabled=true;$('reply').textContent='Pip is thinking…'
+ if(!$('question').value.trim()&&!$('vision').files.length)return
+ $('reply').classList.add('thinking');$('send').disabled=true;$('reply').innerHTML=pet(xp())+' Pip is thinking…'
  try{
- const res=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({context:$('ref').textContent,question:$('question').value}),signal:AbortSignal.timeout(120000)})
- if(!res.ok)throw Error()
- $('reply').textContent=(await res.json()).answer.replaceAll('**','')
- }catch{$('reply').textContent='Start Ollama with a downloaded local model and try again. The workbook still works without AI.'}
- finally{$('send').disabled=false}
+ const question=$('question').value||'Explain this image step by step.',image=await imageForPip($('vision').files[0])
+ const result=await api('/ask',{context:contextFor(current)+'\n'+$('ref').textContent,question,image})
+ $('reply').textContent=result.answer.replaceAll('**','')
+ if($('remember').checked&&current){const notes=get('pipNotes');notes[current.id]=question.slice(0,400);ls.pipNotes=JSON.stringify(notes)}
+ }catch{$('reply').textContent='Check the image and local model. Text needs qwen2.5:1.5b and Vision needs gemma3:4b. Open from the launcher to connect.'}
+ finally{$('reply').classList.remove('thinking');$('send').disabled=false}
  }
 }

@@ -2,7 +2,9 @@
 
 A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics. Pick your subjects, tell Pip when you can study, and get a personal timetable. You can change your choices later.
 
-**Already set up?** Open the extracted folder and double-click **Start Study Space.command** on Mac or **Start Study Space.bat** on Windows. Keep the small terminal window open while you study.
+**Installed with Setup?** Double-click **Study Space** on your desktop. The server starts when you sign in.
+
+**Using portable mode?** Open the extracted folder and double-click **Start Study Space.command** on Mac or **Start Study Space.bat** on Windows. Keep the small terminal window open while you study.
 
 ![Study Space dashboard with a sample student's agenda and module progress](docs/dashboard.png)
 
@@ -19,27 +21,32 @@ You need a computer, a recent browser and Python 3.9 or newer. Python runs the a
 1. In Finder, open **Downloads**. Double-click the ZIP if it hasn't already expanded.
 2. Move the extracted **study-space-main** folder somewhere permanent, such as Documents.
 3. If you don't already have Python 3, install the current Python 3 release from [Python for macOS](https://www.python.org/downloads/macos/). Open the downloaded installer and follow the prompts.
-4. Inside **study-space-main**, double-click **Start Study Space.command**. Terminal opens, followed by your browser. If macOS prevents launch, see [Troubleshooting](#troubleshooting).
-5. For a shortcut, drag the folder to the folder side of the Dock, next to the Bin. Open it and select the launcher when you want to study.
+4. Double-click **Setup.command**, enter **1** and press Return. If blocked, see Troubleshooting. Choose **Study Space.command** on your desktop to open the app.
 
 ### Windows
 
 1. In File Explorer, open **Downloads**. Right-click the ZIP, choose **Extract All**, and put the extracted folder in Documents.
 2. If you don't already have Python 3, install it from [Python for Windows](https://www.python.org/downloads/windows/). If the installer offers **Add Python to PATH**, tick it. If you installed the Python install manager, make sure a Python 3 runtime is installed too.
-3. Open the extracted folder. Double-click **Start Study Space.bat**. If extensions are hidden, look for the file whose type is **Windows Batch File**.
-4. A small command window opens and the app starts in your browser. For a desktop shortcut, right-click the launcher, choose **Show more options** if needed, then **Send to → Desktop (create shortcut)**.
+3. Open the extracted folder. Double-click **Setup.bat**. Enter **1** and press Enter. If file extensions are hidden, choose the Windows Batch File.
+4. Double-click the new **Study Space** desktop shortcut.
+
+### What Setup does
+
+Option 1 installs a private copy in your home folder under `.study-space/app` and starts it in the background at sign-in. On Mac this uses a LaunchAgent. Windows uses your Startup folder. You can close Setup. Keep the extracted folder for the Setup menu. Option 5 removes automatic startup, desktop shortcuts and phone access. It keeps your files and progress.
+
+For a one-off session, skip Setup and use the **Start Study Space** launcher instead. Keep that terminal open. Stop portable mode with Ctrl+C before installing.
 
 ## Build your first plan
 
 ![Setup screen with a fictional student named Sam](docs/setup.png)
 
 1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
-2. Check each exam date against your personal timetable. The starting dates are for January 2027.
+2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
 3. Enter up to two study start times per day. Clear both time boxes for a regular day off. Allow enough time for the full guide, including breaks. The planner checks for at least one hour between starts.
-4. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
+4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
 5. Select **Build my timetable**. Check the **Unscheduled** section if it appears. Open **My settings** to adjust your availability.
 
-Your plan updates as you finish work. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Workbook library**. Removing a module from your plan hides it and preserves progress.
+Your plan updates as you finish work. Choose start times outside work and other commitments. The planner caps scheduled work at two sessions a day. Finishing early uses your original slot. When one task fills the whole day and another is eligible, Pip can offer a second task. **Yes** brings work forward and adds 25 XP to your session target. **No** keeps your plan. If work cannot fit, use Pip’s availability or short-review options. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Workbook library**. Removing a module from your plan hides it and preserves progress.
 
 ## How to study
 
@@ -68,21 +75,24 @@ Open **Study Room** for a 25-minute focus timer and 5-minute break. Press Start 
 Skip this section if you only want the workbooks, practice questions and timer.
 
 1. Install [Ollama](https://ollama.com/download) on your computer and open it.
-2. In Terminal on Mac or PowerShell on Windows, run `ollama pull qwen2.5:1.5b` once. This downloads a model and needs internet access and disk space.
-3. Keep Ollama running. Start Study Space using the normal launcher.
-4. In a guide, highlight a short passage, choose **Ask Pip**, type a question and send it. Without a selection, Pip receives the page title.
+2. With Ollama running, open **Setup** and enter **3**. Reply **yes** to download the text model (`qwen2.5:1.5b`) and start Ollama with Study Space. You can decline the second, larger download (`gemma3:4b`) if you don't need photos. Downloads require internet, disk space and enough memory for your model. Option **4** disables future launches by Study Space.
+3. Highlight the part of a workbook you want help with and select **Ask Pip**. Ask about a calculation or attach a clear photo of your working. Check that Pip read handwritten symbols correctly. Select **Give practice feedback** for a suggested answer and correction. Feedback is unofficial.
+4. Tick **Remember this question** to keep your latest successful question for that topic. Pip also uses your practice mistakes. Use **How to → Forget remembered questions** to clear the notes. The image goes to your computer's local model and is not saved in your study backup.
 
-The app sends the passage and question to Ollama on your own computer. Pip can make mistakes. Compare its explanation with the worked solution and course materials. No shared AI server or paid key is required.
+### Optional phone connection
 
-## Close, reopen and update
+1. Install Tailscale on your own computer and phone. Connect both with your own account. Keep your computer awake, signed in and running Study Space.
+2. On the computer open **How to → Connect a phone → Enable and show QR**. If connecting, press again after five seconds.
+3. Scan with your phone camera and open the link in your browser. This private code works once for five minutes. Bookmark the page after it opens. Pair again if access expires after 30 days. Use **Disconnect all phones** to revoke access.
+4. Look for **Synced** before switching devices. The browser checks every six seconds. Avoid editing the same item on both devices at once. The computer keeps the first conflicting change. Different workbook ticks can merge. The phone needs a connection to your computer to open the app and ask Pip.
 
-- **Close** the browser tab. In the small terminal window, press **Ctrl+C** and close the window.
-- **Reopen** by double-clicking the same launcher. Use the same browser profile and [local address](http://127.0.0.1:8513/) each time.
-- **Back up** using **How to → Save backup**. Store the JSON file privately outside the app folder.
-- **Update** by backing up, stopping the app and downloading a fresh ZIP from this repository. Extract it into a new folder. Start the new copy and check your progress before removing the previous folder. Recreate any shortcuts.
-- **Move computers** using **Restore backup** on setup or in **How to**. Restoring replaces the current local data. Only use backups you created yourself.
+## Progress and updates
 
-Your plan and scores live in this browser profile on this device. Clearing site data or closing a private browsing session can erase them. Use separate browser profiles if sharing a computer. There is no automatic phone sync, login startup or public website. Your GitHub account is for downloading updates. Never commit a backup to the repository.
+- Use one operating system account per student. Paired browsers share one plan. No progress goes to GitHub. Keep backups private.
+- **Back up** with **How to → Save backup** after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore backup** replaces data and syncs it to paired devices. Only restore your own files.
+- **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same private repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
+- **Git users**. With Git installed and signed in to the invited GitHub account, choose **Setup → 2** to fetch the main branch. Review the latest commit and type **yes** to install. Option **6** toggles a daily version check after a Git install. It needs saved Git access in the background. Updates always require your approval.
+- When using portable mode, stop the terminal before changing versions. Launch the new copy using the same computer account.
 
 ## Troubleshooting
 
@@ -90,9 +100,9 @@ Your plan and scores live in this browser profile on this device. Clearing site 
 | --- | --- |
 | The repository gives a 404 | Sign in with the account that received the invitation. Check that you accepted it. |
 | Python is missing | Install Python 3.9 or newer using the links above. Close and reopen the launcher. |
-| Mac says the launcher cannot run | Check that you downloaded the trusted repository. Open Terminal, type `cd ` with a space, drag the extracted folder into Terminal, press Return, then run `python3 start.py`. Leave system protections enabled. |
-| Windows closes the launcher or blocks it | Confirm the folder is extracted. In File Explorer, open the folder containing start.py, type `powershell` into the address bar and press Enter. Run `py -3 start.py` or `python start.py`. On a managed computer, ask IT about restrictions. |
-| The browser didn't open | While the launcher is running, open [Study Space locally](http://127.0.0.1:8513/). Opening index.html directly won't start all features. |
+| Mac says the launcher cannot run | Check that you downloaded the trusted repository. Open Terminal, type `cd ` with a space, drag the extracted folder into Terminal, press Return, then run `python3 manage.py`. Leave system protections enabled. |
+| Windows closes the launcher or blocks it | Confirm the folder is extracted. In File Explorer, open the folder containing start.py, type `powershell` into the address bar and press Enter. Run `py -3 manage.py` or `python manage.py`. On a managed computer, ask IT about restrictions. |
+| The browser didn't open | Reopen the desktop shortcut to authorise this browser. Opening index.html directly won't start all features. |
 | Port 8513 is busy | Check for another running copy. Stop the previous launcher with Ctrl+C before starting again. |
 | A workbook takes longer than the gap between starts | Move the second start later in My settings. Duration labels are estimates. |
 | Progress looks empty | Check the browser profile and address first. Restore your personal backup if needed. |
