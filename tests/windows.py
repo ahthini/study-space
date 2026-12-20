@@ -21,7 +21,12 @@ def up():
         s.settimeout(.2)
         return s.connect_ex(('127.0.0.1',8513))==0
 def setup(n):
-    subprocess.run(['cmd','/c','Setup.bat'],input=str(n)+'\n',text=True,cwd=src,check=True,timeout=45)
+    err=tempfile.TemporaryFile(mode="w+")
+    result=subprocess.run(['cmd','/c','Setup.bat'],input=str(n)+'\n\n',text=True,cwd=src,check=True,timeout=45,stderr=err)
+    err.seek(0)
+    errors=err.read()
+    err.close()
+    assert 'Traceback' not in errors,errors
 def link(folder,launch=False):
     script=f"""
     $ErrorActionPreference='Stop'
@@ -63,6 +68,9 @@ with sync_playwright() as pw:
     page.wait_for_selector('#coach .hero')
     assert page.evaluate('xp()')==0
     page.click('#one53')
+    page.select_option('#subject53','-2')
+    assert page.locator('.choice53').count()==0
+    page.select_option('#subject53','-1')
     page.locator('.choice53').first.click()
     assert page.locator('.yes67,.no67').count()==1
     page.click('#revision [data-close]')
@@ -77,10 +85,11 @@ print('Edge onboarding, practice and all three modules passed',flush=True)
 before=(home/'state.json').read_bytes()
 setup(1)
 assert up() and (home/'state.json').read_bytes()==before
+print('Refresh preserved progress',flush=True)
 setup(5)
 wait(lambda:not up())
 assert (home/'state.json').read_bytes()==before
-print('Refresh and uninstall preserved progress',flush=True)
+print('Shortcut removal preserved progress',flush=True)
 proc=subprocess.Popen('cmd /c "Start Study Space.bat"',cwd=src)
 wait(up)
 print('Portable launch passed')
