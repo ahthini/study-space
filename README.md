@@ -73,7 +73,7 @@ A new student starts at Level 1 with 0 XP. Open **Guide library** for the subjec
 
 ![Example setup screen](docs/setup.png)
 
-1. Enter a nickname, for example **Tini**. Pick one, two or all three modules. Leave completed modules unticked.
+1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
 2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
 3. Enter up to two study start times per day. Clear both time boxes for a regular day off. Allow enough time for the full guide, including breaks. The planner checks for at least one hour between starts.
 4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
