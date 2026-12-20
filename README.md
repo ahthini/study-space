@@ -153,6 +153,11 @@ Skip this section if you only want the workbooks, practice questions and timer.
 
 ## Progress and updates
 
+**Progress survived updates in both tests.** Keep a backup before updating.
+
+- **Windows** — The [Windows test](https://github.com/ahthini/study-space/actions/runs/50682369690) checked installation, startup, Edge and all three modules. Reinstalling and removing shortcuts preserved the test profile.
+- **Mac** — An isolated update rebuilt the desktop launcher. The automatic backup and updated progress file matched the original byte for byte. The test simulated the login service restart.
+
 - Use one operating system account per student. Paired browsers share one plan. No progress goes to GitHub. Keep backups private.
 - **Back up** with **How to → Save backup** after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore backup** replaces data and syncs it to paired devices. Only restore your own files.
 - **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
