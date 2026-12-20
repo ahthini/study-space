@@ -24,15 +24,16 @@ def mac_launcher(args):
         raise FileExistsError('Another Study Space app is on the desktop.')
     with tempfile.TemporaryDirectory(dir=dest.parent) as folder:
         app=Path(folder)/dest.name
-        command=shlex.join(args)+' </dev/null >/dev/null 2>&1 &'
-        literal=command.replace('\\','\\\\').replace('"','\\"')
-        subprocess.run(['/usr/bin/osacompile','-o',str(app),'-e','do shell script "'+literal+'"'],check=True)
         res=app/'Contents/Resources'
+        res.mkdir(parents=True)
+        exe=app/'Contents/MacOS/StudySpace'
+        exe.parent.mkdir()
+        subprocess.run(['xcrun','swiftc',str(APP/'Study.swift'),'-o',str(exe)],check=True)
         # The generic applet catalog overrides the custom icon on some Macs.
         (res/'Assets.car').unlink(missing_ok=True)
         shutil.copyfile(APP/'Pip.icns',res/'applet.icns')
         info=app/'Contents/Info.plist'
-        props=plistlib.loads(info.read_bytes())
+        props=dict(CFBundleExecutable='StudySpace',CFBundlePackageType='APPL',CFBundleVersion='1',NSHighResolutionCapable=True,NSAppTransportSecurity=dict(NSAllowsLocalNetworking=True))
         props.pop('CFBundleIconName',None)
         props.update(CFBundleIdentifier=MAC_ID,StudySpaceLauncher=MAC_ID,
                      CFBundleDisplayName='Study Space',CFBundleName='Study Space',CFBundleIconFile='applet.icns')
@@ -89,7 +90,7 @@ def install(src=ROOT):
         for name in ('0','1','2','vendor'):
             shutil.copytree(src/name,stage/name,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
         for f in src.iterdir():
-            if f.name in ('pip-icon.png','pip-touch.png','Pip.icns','Pip.ico') or f.suffix in ('.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
+            if f.name in ('pip-icon.png','pip-touch.png','Pip.icns','Pip.ico') or f.suffix in ('.swift','.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
         for f in ('start.py','manage.py','index.html','app.js'):assert (stage/f).is_file()
         if (src/'.git').is_dir() and shutil.which('git'):
             rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()

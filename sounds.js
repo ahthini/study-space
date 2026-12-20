@@ -8,7 +8,30 @@ try{
  if(Number.isFinite(prefs.level))level36.value=prefs.level
 }catch{}
 let offset37=0,paused37=''
+const illustrations={
+ rain:'<path d="M17 24Q7 23 10 15Q12 10 19 11C21-1 40 0 41 12Q55 11 53 20Q52 24 46 24Z" fill="currentColor" opacity=".75"/><path class="move62" d="M18 28l-4 7m14-7-6 11m15-11-4 7m14-7-6 11"/>',
+ fire:'<path d="M12 39 50 33M12 33 50 39"/><path class="move62" fill="currentColor" d="M29 31C7 30 22 14 23 12L25 18Q32 12 29 3C43 11 47 29 33 31Q39 26 31 18Q23 27 29 31Z"/>',
+ sea:'<path d="M23 22a9 9 0 0 1 18 0" fill="#ffcf85" stroke="none"/><path class="move62" d="M6 24q6-5 12 0t12 0t12 0t12 0M10 30q6-5 12 0t12 0t12 0t12 0M6 36q6-5 12 0t12 0t12 0t12 0"/>',
+ cafe:'<path d="M14 17H44Q44 35 31 35H27Q14 35 14 17ZM44 19C57 15 55 29 42 28M11 39H49"/><path class="move62" d="M21 13c4-5-5-6 0-10m8 10c4-5-5-6 0-10m8 10c4-5-5-6 0-10"/>'
+}
+const scenes=document.createElement('div')
+scenes.id='scenes62'
+scene36.before(scenes)
+scene36.hidden=true
+for(const option of scene36.options){
+ const b=document.createElement('button')
+ b.dataset.scene=option.value
+ b.innerHTML='<svg viewBox="0 0 64 44" aria-hidden="true">'+illustrations[option.value]+'</svg>'+option.textContent+'<small></small>'
+ b.onclick=()=>{scene36.value=option.value;scene36.onchange();show36()}
+ scenes.append(b)
+}
 function show36(){
+ for(const b of scenes.children){
+  const selected=b.dataset.scene===scene36.value
+  b.setAttribute('aria-pressed',String(selected))
+  b.classList.toggle('playing62',selected&&!!sound)
+  b.querySelector('small').textContent=selected?(sound?'♫ Playing':'✓ Selected'):''
+ }
  document.body.classList.toggle('music40',!!sound&&Number(level36.value)>0)
 
  const title=scene36.options[scene36.selectedIndex].textContent

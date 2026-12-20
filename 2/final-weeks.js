@@ -68,10 +68,10 @@ sections.forEach((l,i)=>{
  el.innerHTML=`<em>${l.time||'Independent practice'}</em><h2>${l.title}</h2><p>${text(l.def)}</p>
  ${l.flow?'<figure><div class=flow>'+l.flow.map(v=>'<span>'+v+'</span>').join('<i>→</i>')+'</div><figcaption>'+l.caption+'</figcaption></figure>':''}
  <h3>Example</h3><p>${text(l.example)}</p>
- <h3>Exam practice · ${l.points.length} marks</h3><p>${l.ask}</p>
- <details><summary>Show model answer and suggested marks</summary><p>${l.model}</p><ol>${l.points.map(v=>'<li>'+v+' · 1 mark</li>').join('')}</ol></details>
- <details><summary>Walk me through it</summary><div class="whyPanel"><b>What must I find?</b> ${l.find}${l.steps.map(([head,body],n)=>'<p><strong>Step '+(n+1)+': '+head+'</strong> — '+text(body)+'</p>').join('')}<em>Check</em> — ${l.check}</div></details>
  <h3>${i===sections.length-1?'Weekly review':'Check your understanding'}</h3><div class=questions></div>
+ <h3>Exam practice · ${l.points.length} suggested marks</h3><p>${l.ask}</p>
+ <details><summary>Show model answer and suggested marks</summary><p>Give one mark for each distinct point supported by the case. Accept equivalent reasoning.</p><p>${l.model}</p><ol>${l.points.map(v=>'<li>'+v+' · 1 mark</li>').join('')}</ol></details>
+ <details><summary>Walk me through it</summary><div class="whyPanel"><b>What must I find?</b> ${l.find}${l.steps.map(([head,body],n)=>'<p><strong>Step '+(n+1)+': '+head+'</strong> — '+text(body)+'</p>').join('')}<em>Check</em> — ${l.check}</div></details>
  <label class=check><input type=checkbox class=master-tick data-save="${i}"> I can explain this from memory</label>
  <button class=next>${i===sections.length-1?'Finish recap &amp; view progress':'Mark complete &amp; continue →'}</button>`
  $('lessons').append(el)

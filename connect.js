@@ -85,51 +85,60 @@ function contextFor(x){
 function offerOptions(today,assigned,queue){
  const area=$('optional')
  if(queue.length){
- const newWeeks=queue.filter(x=>x.m===2&&!x.bonus&&x.r>=9)
- if(newWeeks.length){
- const additions=ethicsAdditions(profile,assigned,queue)
- if(additions.length){
+ const target=$('unscheduled56')
  const fill=document.createElement('button')
- fill.textContent='Add Ethics · '+additions.map(x=>'Week '+(x.r+1)+' on '+pretty(x.date)+' at '+x.time).join(' · ')
+ fill.textContent='Auto-schedule'
  fill.onclick=()=>{
-  if(JSON.stringify(ethicsAdditions(profile,assigned,queue))!==JSON.stringify(additions))return render()
-  profile.original=profile.original.concat(additions.map(slotOf)).sort(chronological)
-  save();render()
+  const additions=freeSlots(profile,assigned,queue)
+  panel('Auto-schedule',additions.map(x=>'<p>'+pretty(x.date)+' · '+x.time+' · '+names[x.m]+' '+esc(x.title)+'</p>').join('')+
+   '<p>'+ (queue.length-additions.length)+' left untimetabled. Existing dates stay in place.</p>'+
+   (additions.length?'<button id=accept56>Apply dates</button>':'<button id=change56>Adjust availability</button>'))
+  if($('change56'))$('change56').onclick=()=>{$('revision').close();setup()}
+  if($('accept56'))$('accept56').onclick=()=>{
+   $('revision').close()
+   const fresh=plan(profile)
+   if(JSON.stringify(freeSlots(profile,fresh.assigned,fresh.queue))!==JSON.stringify(additions))return render()
+   profile.original=fresh.assigned.concat(additions).map(slotOf).sort(chronological)
+   save();render()
+  }
  }
- area.append(fill)
- }
- const b=document.createElement('button')
- b.textContent='Schedule Ethics Week '+(newWeeks[0].r+1)
- b.onclick=()=>editSession(newWeeks[0])
- area.append(b)
- }
+ target.append(fill)
   area.insertAdjacentHTML('beforeend','<p>Some sessions still need a date. Use Timetable → Edit to place them. Add availability or switch off extra practice in settings. You can also use a short review while keeping your plan.</p><button id=adjust>Adjust availability</button> <button id=reviewNow>Short review</button>')
   $('adjust').onclick=setup
   $('reviewNow').onclick=()=>$('launch44').click()
  }
- const done=Object.values(profile.done).filter(v=>v.startsWith(today))
- if(done.length!==1||assigned.some(x=>x.date===today)||profile.skip===today||profile.modules.some(m=>profile.dates[m]===today)||profile.off.includes(today))return
- const next=assigned[0]
- if(!next||profile.modules.some(m=>m!==next.m&&Date.parse(profile.dates[m])-Date.parse(today)===86400000))return
- const now=new Date()
- let minute=Math.ceil((now.getHours()*60+now.getMinutes()+1)/15)*15
- const used=done[0].slice(11)
- if(used!=='extra'&&Math.abs(mins(used)-minute)<60)minute=mins(used)+60
- if(minute>22*60)return
- const time=String(Math.floor(minute/60)).padStart(2,'0')+':'+String(minute%60).padStart(2,'0')
- if(!fits(profile,next,today,time,assigned))return
- area.insertAdjacentHTML('beforeend','<p>Energy for one more? '+esc(next.title)+' at '+time+' will move later sessions forward where exam rules allow.</p><button id=more>Yes, add it</button> <button id=rest>No, rest</button>')
- $('rest').onclick=()=>{profile.skip=today;save();render()}
- $('more').onclick=()=>{
- const slots=[{date:today,time},...assigned.map(({date,time})=>({date,time}))]
- const left=assigned.slice(),out=[]
- for(const s of slots){
- const eve=profile.modules.filter(m=>Date.parse(profile.dates[m])-Date.parse(s.date)===86400000)
- const i=left.findIndex(x=>s.date<profile.dates[x.m]&&(!eve.length||eve.includes(x.m)))
- if(i>=0)out.push({...s,id:left.splice(i,1)[0].id})
+ finishChoices(area)
+}
+
+// Only suggest optional practice after all planned sessions are complete.
+function finishChoices(host,leave=()=>{}){
+ const today=iso(new Date())
+ const done=guides(profile).filter(x=>profile.done[x.id]?.startsWith(today))
+ if(!done.length||scheduled.some(x=>x.date===today)||profile.skip===today||profile.off.includes(today)||profile.modules.some(m=>profile.dates[m]===today))return
+ const eve=profile.modules.find(m=>dayNo(profile.dates[m])-dayNo(today)===1)
+ const eligible=x=>!x.bonus&&profile.done[x.id]&&profile.dates[x.m]>today&&(eve===undefined||x.m===eve)
+ const completed=guides(profile).filter(eligible)
+ const older=completed.filter(x=>profile.done[x.id].slice(0,10)<today)
+ const pool=older.length?older:completed
+ const ids=pool.map(x=>[0,10,21][x.m]+x.r)
+ const used=Object.values(profile.done).filter(v=>v.startsWith(today)).length
+ const extra=used<2&&scheduled.some(x=>!x.bonus&&allowedDay(profile,x.m,today))&&new Date().getHours()<22
+ const group=document.createElement('div')
+ group.className='after63'
+ group.innerHTML='<strong>All done for today. Energy for more?</strong><p></p>'
+ group.querySelector('p').textContent=used>=2?'Two sessions complete. Keep tomorrow’s plan and try a short review, or finish here.':'Anything extra is optional. Your plan stays put unless you apply a change.'
+ const add=(id,label,fn)=>{
+  const b=document.createElement('button')
+  b.id=(host.id==='optional'?'':'party-')+id
+  b.textContent=label
+  b.onclick=()=>{leave();fn()}
+  group.append(b)
  }
- if(left.length){notify('Pip could not move the plan safely. Use Adjust workload.');return}
- profile.original=out
- save();render()
+ if(extra)add('more','Another workbook',()=>{workload();document.querySelector('#work53 [data-pace=Motivated]').click()})
+ if(ids.length){
+  add('questions63','Practice questions',()=>window.classMix(ids))
+  add('recall63',older.length?'Recall earlier workbooks':'Recall today’s work',()=>feed(5,-1,ids))
  }
+ add('rest','Finish for today',()=>{profile.skip=today;save();render()})
+ host.append(group)
 }

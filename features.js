@@ -28,19 +28,19 @@ function enhance(all,today){
  const exam=profile.modules.filter(m=>profile.dates[m]===today)
  const eve=profile.modules.filter(m=>Date.parse(profile.dates[m])-Date.parse(today)===86400000)
  const valid=x=>!x.bonus&&profile.dates[x.m]>today&&(!eve.length||eve.includes(x.m))
- const reviews=all.filter(valid).flatMap(x=>['W','N'].map(t=>{const key=t+([0,10,21][x.m]+x.r);return {...x,key,...get('@lab44/'+key)}})).filter(x=>x.due<=Date.parse(today)/86400000).sort((a,b)=>Number(!!b.miss)-Number(!!a.miss)||a.due-b.due)
+ const reviews=all.filter(valid).flatMap(x=>['W','N'].map(t=>{const key=t+([0,10,21][x.m]+x.r);return {...x,key,...get('@lab44/'+key)}})).filter(x=>x.due<=Date.parse(today)/86400000).sort((a,b)=>Number(!!b.miss)-Number(!!a.miss)||a.due-b.due).slice(0,2)
  const percent=goalXP?Math.min(100,Math.round(100*earned/goalXP)):0
  const focus=get('focus')[today]||0
  $('coach').innerHTML='<div class=hero><button data-pip aria-label="Say hello to Pip">'+pet(total)+'</button><div class=grow><em>Level '+level+' · '+ranks31[level-1]+'</em><progress value="'+(total-thresholds[level-1])+'" max="'+((thresholds[level]||total+1)-thresholds[level-1])+'"></progress><small>'+total+' XP · '+(level===25?'Top level':(thresholds[level]-total)+' XP to the next level')+' · '+focus+' min focused</small><small style="display:block">Today · '+earned+' XP'+(goalXP?' / '+goalXP+' XP daily goal':'')+'</small></div><div class=ring style="--fill:'+percent+'%"><b>'+percent+'%</b></div></div>'
- befriendButton($('coach').querySelector('button'))
  if(level>prior)$('coach').querySelector('button').click()
+ learning66.wave(today,goalXP,earned)
  const goal=completed[0]||slots[0]
  const moments=completed.filter(valid)
  const next=reviews.find(x=>!get('later54')[today]?.includes(x.key))
  const energy=get('energy',{})[today]||'Normal'
  const short=energy==='Low'
  const recommendation=exam.length?'Exam day · '+exam.map(m=>names[m]).join(' + ')+'. Use the library for a short recap.':next?(next.miss?'Retry a missed question':'A review is due')+' · '+names[next.m]+' · '+next.title:short?'Try one short question, then take a break.':slots.length?'Start with '+names[slots[0].m]+' · '+slots[0].title:goal?'Your planned work is done. Take a break.':'No tasks due. Pick a guide if you feel like studying.'
- $('optional').innerHTML='<details><summary>Optional practice · '+reviews.length+' due</summary><label>Energy <select id="energy"><option>Low</option><option>Normal</option><option>Motivated</option></select></label><p><em>Pip recommends</em><br>'+esc(recommendation)+'</p><button id=quick>Quick practice</button> <button data-room>Focus with Pip</button></details>'
+ $('optional').innerHTML='<details><summary>Optional practice · '+reviews.length+' suggested</summary><label>Practice intensity <select id="energy"><option>Low</option><option>Normal</option><option>Motivated</option></select></label><p><em>Pip recommends</em><br>'+esc(recommendation)+'</p><button id=quick>Quick practice</button> <button data-room>Focus with Pip</button></details>'
  if(next&&!exam.length){
  const b=document.createElement('button')
  b.textContent='Later'
@@ -81,11 +81,41 @@ function enhance(all,today){
  }
  $('dashboard').querySelector('.grid').after(calendar)
  const settings=document.createElement('section')
- settings.innerHTML='<h2>Themes and levels</h2>'+palette.map(([s,l])=>'<button data-skin="'+s+'" '+(level<l?'disabled':'')+'>'+s+' · '+l+'</button>').join(' ')+'<p>Level targets adapt to your chosen modules. Quiz XP stays with your profile.</p>'
- settings.onclick=e=>{if(e.target.dataset.skin)ls.skin=document.body.dataset.skin=e.target.dataset.skin}
+ settings.id='themes61'
+ const upcoming=palette.find(([,l])=>l>level)
+ const hint=upcoming?(thresholds[upcoming[1]-1]-total).toLocaleString('en-GB')+' XP to unlock '+upcoming[0]:'All themes unlocked'
+ settings.innerHTML='<div class="themeHead"><h2>Themes and levels</h2><span>Level '+level+' · '+hint+'</span></div><div class="themeGrid"></div>'
+ const grid61=settings.lastElementChild
+ const icons61={
+  locked:'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/>',
+  selected:'<path d="m5 12 5 5 9-10"/>'
+ }
+ function refreshThemes(){
+  for(const button of grid61.children){
+   const active=button.dataset.skin===document.body.dataset.skin
+   const status=button.disabled?'locked':active?'selected':'available'
+   button.setAttribute('aria-pressed',String(active))
+   button.setAttribute('aria-label',button.dataset.skin+', '+status+', level '+button.dataset.level)
+   button.querySelector('svg').innerHTML=icons61[status]||''
+   button.querySelector('small').textContent=active?'Selected':button.disabled?'Level '+button.dataset.level:'Unlocked'
+  }
+ }
+ for(const [name,min] of palette){
+  const button=document.createElement('button')
+  button.dataset.skin=name
+  button.dataset.level=min
+  button.disabled=level<min
+  button.innerHTML='<span class="swatches" aria-hidden="true"><i></i><i></i><i></i></span><svg aria-hidden="true" viewBox="0 0 24 24"></svg><span>'+name+'</span><small></small>'
+  button.onclick=()=>{
+   if(button.disabled)return
+   ls.skin=document.body.dataset.skin=name
+   refreshThemes()
+  }
+  grid61.append(button)
+ }
+ refreshThemes()
  $('dashboard').append(settings)
 }
-function befriendButton(b){b.onclick=()=>{const s=b.querySelector('svg');s.classList.remove('cheer');void s.offsetWidth;s.classList.add('cheer')}}
 function initSpace(){
  document.querySelectorAll('[data-pip]').forEach(b=>b.innerHTML=pet())
  befriendPip(document)
@@ -103,14 +133,35 @@ function initSpace(){
  const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
  if(!x)return
  current=x
+ growth.begin(x)
  readerTools(doc)
  $('finish').hidden=x.bonus&&!profile.extra?.some(g=>g.id===x.id)
  $('finish').textContent=profile.done[x.id]?'Undo completion':'Mark complete'
+ selected87=''
+ const remember87=()=>{const passage=doc.getSelection()?.toString().trim();if(passage)selected87=passage.slice(0,1200)}
+ doc.addEventListener('selectionchange',remember87)
+ doc.addEventListener('pointerdown',()=>{selected87=''},true)
+ doc.addEventListener('pointerup',remember87,true)
+ doc.addEventListener('keydown',e=>{if(e.key==='Escape')selected87=''})
+ pipHelp.attach(doc,x)
  attachPip(doc,x)
+ $('notes64').onclick=()=>studyTools.notebook()
+ studyTools.attach(doc,x)
  if(x.bonus)return
  const check=()=>{
+ if(current!==x||!$('reader').open)return
  const ticks=[...doc.querySelectorAll(['input[data-complete]','input[data-section]','input.master-tick[data-save]'][x.m])]
  if(!ticks.length)return
+ const {m,r}=x,d=doc
+ let all=q=>[...d.querySelectorAll(q)],right=0,attempts=0
+ if(m===0){for(let v of Object.values(JSON.parse(ls['fml-mcq-1-'+(r+1)]||'{}')))for(let item of v.items||[])if(item.pick!=null){attempts++;right+=Number(item.pick===item.correct)}}
+ if(m===1){attempts=all('.studybox .question.answered').length;right=attempts-all('.studybox .question.answered .choice.wrong').length}
+ if(m===2){right=all('.quiz-item .feedback.right').length;attempts=right+all('.quiz-item .feedback.wrong').length}
+ if(m===2&&r>=9){right=all('.q .right').length;attempts=right+all('.q .wrong').length}
+ const key='@result'+m+'-'+r
+ const prev=get(key)
+ ls[key]=JSON.stringify({done:ticks.filter(t=>t.checked).length,total:ticks.length,right:attempts?right:prev.right||0,attempts:attempts||prev.attempts||0})
+ stats57(m)
  const full=get('full'),ok=ticks.every(t=>t.checked)
  if(ok===!!full[x.id])return
  if(ok)full[x.id]=true;else delete full[x.id]
@@ -140,31 +191,61 @@ function initSpace(){
  location.reload()
  }catch{alert('Unable to restore this backup.')}
  }
- let rest=false,left=1500,end=0
+ let duration=Number(ls.duration66)||25,rest=false,left=duration*60,end=0
+ $('phase').insertAdjacentHTML('afterend','<label>Focus minutes <input id=duration66 type=number min=1 max=120 style="width:6em"></label>')
+ const minutes=$('duration66')
+ minutes.value=duration
+ minutes.onchange=()=>{
+  if(minutes.value&&minutes.checkValidity()&&!end){duration=+minutes.value;ls.duration66=duration;if(!rest)left=duration*60;tick()}
+  else minutes.value=duration
+ }
  const tick=()=>{
  if(end){
  left=Math.max(0,Math.ceil((end-Date.now())/1000))
  if(!left){
- if(!rest){const a=get('focus'),day=iso(new Date());a[day]=(a[day]||0)+25;ls.focus=JSON.stringify(a);render()}
- end=0;rest=!rest;left=rest?300:1500
+ if(!rest){const a=get('focus'),day=iso(new Date());a[day]=(a[day]||0)+duration;ls.focus=JSON.stringify(a);render()}
+ end=0;rest=!rest;left=rest?300:duration*60
  }
  }
  $('minutes').textContent=(get('focus')[iso(new Date())]||0)+' focus minutes today'
+ minutes.disabled=!!end||(!rest&&left!==duration*60)
  $('phase').textContent=rest?'Break':'Focus'
  $('change').textContent=rest?'Back to focus':'Take a break'
  $('clock').textContent=$('miniClock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
  $('run').textContent=end?'Pause':'Start'
  }
  $('run').onclick=()=>{end=end?0:Date.now()+left*1000;tick()}
- $('reset').onclick=()=>{end=0;left=rest?300:1500;tick()}
+ $('reset').onclick=()=>{end=0;left=rest?300:duration*60;tick()}
  $('change').onclick=()=>{rest=!rest;$('reset').click()}
  tick();setInterval(tick,500)
- $('ask').onclick=()=>{
+ let request87=0
+ $('tutor').addEventListener('close',()=>{request87++;$('send').disabled=false;$('reply').classList.remove('thinking')})
+ $('question').onkeydown=e=>{
+  if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return
+  e.preventDefault()
+  if(!e.repeat)$('send').click()
+ }
+ $('visual87').onclick=()=>{
+  if($('send').disabled)return
+  if(!$('vision').files.length){$('reply').textContent='Choose a picture first. You can also paste a screenshot into the question box.';$('vision').click();return}
+  if(!$('question').value.trim())$('question').value='Explain the diagram. Identify the labels and axes, trace one example and explain what it shows. Say if anything is unreadable.'
+  $('send').click()
+ }
+ $('question').onpaste=e=>{
+  const file=[...e.clipboardData.files].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type))
+  if(!file)return
+  e.preventDefault()
+  const transfer=new DataTransfer();transfer.items.add(file);$('vision').files=transfer.files
+ }
+ let selected87=''
+ $('ask').onpointerdown=()=>{selected87=$('book').contentDocument?.getSelection()?.toString().trim()||selected87}
+ $('ask').onclick=e=>{
  const doc=$('book').contentDocument
- $('ref').textContent=(doc?.getSelection()?.toString()||doc?.title||current.title).slice(0,1200)
+ $('ref').textContent=(selected87||doc?.getSelection()?.toString()||doc?.title||current.title).slice(0,1200)
+ selected87=''
  $('reply').textContent='Uses your own local Ollama model. See How to for setup.'
  $('vision').value='';$('remember').checked=false
- $('question').value='';open('tutor')
+ $('question').value='';open('tutor');$('tutor').scrollTop=0;$('question').focus()
  }
  $('tutor').querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{
  if($('send').disabled)return
@@ -177,13 +258,20 @@ function initSpace(){
  }
  $('send').onclick=async()=>{
  if(!$('question').value.trim()&&!$('vision').files.length)return
+ const seq87=++request87,topic87=current,ref87=$('ref').textContent
  $('reply').classList.add('thinking');$('send').disabled=true;$('reply').innerHTML=pet(xp())+' Pip is thinking…'
  try{
  const question=$('question').value||'Explain this image step by step.',image=await imageForPip($('vision').files[0])
- const result=await api('/ask',{context:contextFor(current)+'\n'+$('ref').textContent,question,image})
- $('reply').textContent=result.answer.replaceAll('**','')
+ if(!image&&pipHelp.pixel.test(ref87)&&question.startsWith('Show a different worked example.')){
+  pipHelp.pixels($('reply'))
+ }else{
+ const result=await api('/ask',{context:contextFor(topic87)+'\n'+ref87,question:question+'\nUse short numbered steps. For matrices use LaTeX bmatrix. Check row and column indices. Do not repeat the question.',image})
+ if(seq87!==request87)return
+ pipHelp.render($('reply'),result.answer)
+ }
+ $('reply').scrollIntoView({block:'start'})
  if($('remember').checked&&current){const notes=get('pipNotes');notes[current.id]=question.slice(0,400);ls.pipNotes=JSON.stringify(notes)}
- }catch{$('reply').textContent='Check the image and local model. Text needs qwen2.5:1.5b and Vision needs gemma3:4b. Open from the launcher to connect.'}
- finally{$('reply').classList.remove('thinking');$('send').disabled=false}
+ }catch{if(seq87!==request87)return;$('reply').textContent='Check the image and local model. Text needs qwen2.5:1.5b and Vision needs gemma3:4b. Open from the launcher to connect.'}
+ finally{if(seq87===request87){$('reply').classList.remove('thinking');$('send').disabled=false}}
  }
 }

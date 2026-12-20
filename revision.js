@@ -35,7 +35,7 @@ function streak(today){
  while(days.has(i--))n++
  return n
 }
-function feed(count=5,module=-1){
+function feed(count=5,module=-1,only=null){
  const today=iso(new Date()),history=recalls()
  const eve=profile.modules.filter(m=>dayNo(profile.dates[m])-dayNo(today)===1)
  const cards=revisionData.cards.map(([q,a,b,why],id)=>{
@@ -45,16 +45,24 @@ function feed(count=5,module=-1){
   const score=(eve.includes(m)?200:profile.dates[m]<today?-200:0)+(age===0?-100:old&&!old.ok?30:age<3?-10:0)+
    (scheduled.some(x=>x.date===today&&x.id===m+'-'+r)?8:0)+10/Math.max(1,dayNo(profile.dates[m])-dayNo(today))
   return {m,r,q,a,b,why,id,score,age}
- }).filter(x=>profile.modules.includes(x.m)&&(module<0||module===x.m)).sort((a,b)=>b.score-a.score)
- const limit=Math.min(count,cards.length)
+ }).filter(x=>(!only||only.includes(x.id))&&profile.modules.includes(x.m)&&(module===-2?!!profile.done[x.m+'-'+x.r]:module<0||module===x.m)).sort((a,b)=>b.score-a.score)
+ const menu=`<select id=subject53 aria-label="Recall subject"><option value="-1">All my modules</option><option value="-2">Covered topics</option>${profile.modules.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('')}</select>`
+ if(!cards.length){
+  panel('Revision feed',menu+'<p>Complete a workbook to practise its topics here, or choose another filter.</p>')
+  $('subject53').value=module
+  $('subject53').onchange=e=>feed(count,+e.target.value)
+  return
+ }
+ let limit=Math.min(count,cards.length)
  function draw(i){
   const c=cards[i],opts=Math.random()<.5?[c.a,c.b]:[c.b,c.a]
-  const box=panel('Revision feed · '+(i+1)+' / '+limit,`<select id=subject53 aria-label="Recall subject"><option value="-1">All my modules</option>${profile.modules.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('')}</select>
+  const box=panel('Revision feed · '+(i+1)+' / '+limit,`${menu}
   <article><em>${names[c.m]} · ${weekName(c.m,c.r)}</em><h3>${esc(c.q)}</h3>
   ${opts.map((s,j)=>'<button class=choice53 data-choice="'+j+'">'+esc(s)+'</button>').join('')}
   <p id=feedback53 role=status>${c.age?'First try today · 10 XP for a correct answer':'Practice only · already attempted today'}</p>
   <button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button> <button id=review53>Review week</button> <button id=lesson54>Read lesson</button></article>`)
-  $('subject53').value=module
+  if(only)$('subject53').hidden=true
+ $('subject53').value=module
   $('subject53').onchange=e=>feed(count,+e.target.value)
   $('lesson54').onclick=()=>{box.close();document.querySelector('[data-open="'+c.m+'-'+c.r+'"]').click()}
   let startY
@@ -67,6 +75,16 @@ function feed(count=5,module=-1){
    const fresh=!recalls().some(x=>x.id===c.id&&iso(new Date(x.at))===day)
    if(fresh)ls['recall53/'+day+'/'+c.id]=JSON.stringify({id:c.id,at:Date.now(),ok})
    $('feedback53').textContent=(ok?(fresh?'Correct · +10 XP. ':'Correct. '):'Answer — '+c.a+'. ')+c.why
+   b.classList.add(ok?'yes67':'no67')
+   b.prepend(ok?'✓ ':'✕ ')
+   b.append(' · Your answer')
+   learning66.log(c.m,c.r,'feed'+c.id,ok,'Recall')
+   if(i+1===limit&&limit<cards.length){
+    const more=document.createElement('button')
+    more.textContent='Another question →'
+    more.onclick=()=>{limit++;draw(i+1)}
+    $('next53').after(more)
+   }
    $('next53').disabled=false
    render();reconcile()
   })
@@ -74,14 +92,14 @@ function feed(count=5,module=-1){
  }
  draw(0)
 }
-function forecast(today,earned,remaining){
+function forecast(today,earned,remaining,planSlots=scheduled){
  const full=get('full'),rows=[],dates=new Set(),activity=new Map()
  for(const k of Object.keys(ls))if(k.startsWith('@xp30/quiz/')&&!k.endsWith('/bonus')){
   const id=k.slice(11,k.lastIndexOf('/'))
   activity.set(id,(activity.get(id)||0)+1)
  }
  let available=0,future=0
- for(const x of scheduled){
+ for(const x of planSlots){
   const groups=x.bonus?[]:revisionData.groups[x.m+'/'+x.r]||[]
   const left=groups.reduce((n,[id,size])=>n+Math.max(0,size-(activity.get(id)||0)),0)
   const value=25+(!x.bonus&&!full[x.id]?100:0)+10*Math.floor(.375*left)
@@ -100,7 +118,7 @@ function revisionUI(all,today,queue){
  const f=forecast(today,earned,remaining)
  const coach=$('coach')
  const pace=!remaining?'Level 25 reached':f.short?'Estimated gap of '+f.short+' XP. Try daily recall or more first attempts.':'On track for level 25 at the estimated pace.'
- coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Just one question</button><button id=feed53>Revision feed</button><small>${streak(today)} day recall streak</small></div>
+ coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Quick practice</button><button id=feed53>Revision feed</button></div>
  <div class=xp55><strong>Daily XP goal · ${earned} / ${f.target} XP</strong> · ${pace} <p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
  ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></div>`)
  $('one53').onclick=()=>feed(1)
@@ -134,11 +152,12 @@ function attachPip(doc,x){
    const context=p.cloneNode(true)
    context.querySelectorAll('.pip53,[role=status]').forEach(n=>n.remove())
    b.disabled=true
-   out.innerHTML='<span style="display:inline-block;width:50px;vertical-align:middle">'+pet(xp())+'</span> 💭 Pip is thinking…'
+   out.innerHTML='<span class="pipThinking" style="display:inline-block;width:50px;vertical-align:middle">'+pet(xp())+'</span> Pip is thinking…'
    if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.firstChild.animate([{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'}],{duration:650,direction:'alternate',iterations:Infinity})
    try{
+    if(pipHelp.pixel.test(context.querySelector('.whyPrompt')?.textContent||'')){pipHelp.pixels(out);return}
     const reply=await api('/ask',{context:x.title+' '+context.textContent.trim().slice(0,2200),question:'Give a concise model answer, then explain each step, defining every symbol and tracing each value. Explain why and check the result. Do not repeat these instructions.'})
-    out.textContent=reply.answer.replaceAll('**','')
+    pipHelp.render(out,reply.answer)
    }catch{out.textContent='Pip could not connect. Check your local tutor. The written walkthrough is still available.'}
    finally{b.disabled=false}
   }
@@ -173,7 +192,7 @@ function initRevision(){
   const dim=$('book').classList.toggle('dim53')
   $('dim').setAttribute('aria-pressed',dim);$('dim').textContent=dim?'Brighten':'Dim'
  }
- $('guide').insertAdjacentHTML('beforeend','<p>Sidebar · In guides with a side menu, select Sidebar in the workbook toolbar to hide or show the lesson list.</p><p>Revision feed · Swipe up after answering, or press Next. Read lesson opens the linked workbook. Later hides a practice suggestion for today.</p><p>Calendar reminders · Import the ICS download into your calendar. Import PDF stores private papers on the computer. Keep a separate copy of each paper.</p><p>Sync · Wait for Synced before switching devices. The computer works offline while its launcher is running. The phone needs a connection to that computer.</p><p>Use Timetable to move sessions, import a PDF or download reminders. Open Exam day recap on a module card. Revision feed prioritises missed cards and today’s lessons. Select Walk me through it inside a workbook for inline Pip help.</p>')
+ $('guide').insertAdjacentHTML('beforeend','<p>Sidebar · In guides with a side menu, select Sidebar in the workbook toolbar to hide or show the lesson list.</p><p>Revision feed · Swipe up after answering, or press Next. Read lesson opens the linked workbook. Later hides a practice suggestion for today.</p><p>Calendar reminders · Import the ICS download into your calendar. Import PDF stores private papers on the computer. Keep a separate copy of each paper.</p><p>Sync · Wait for Synced before switching devices. The computer works offline while its launcher is running. The phone needs a connection to that computer.</p><p>Use Timetable to move sessions, import a PDF or download reminders. Open Exam day recap on a module card. Revision feed prioritises missed cards and today’s lessons. Open an answer to see its walkthrough and ask Pip about the steps.</p>')
 }
 
 function readerTools(doc){

@@ -1,5 +1,7 @@
 # Study Space
 
+**Beta** · Start at 0 XP with your own timetable. Quick Practice lets you choose **Covered topics** to review completed workbooks only. Only your chosen answer turns green or red.
+
 A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics. Pick your subjects, tell Pip when you can study, and get a personal timetable. You can change your choices later.
 
 **Installed with Setup?** Double-click **Study Space** on your desktop. The server starts when you sign in.
@@ -12,7 +14,7 @@ A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics.
 
 You need a computer, a recent browser and Python 3.9 or newer. Python runs the app for you. You won't need to write code. The main app works offline after setup. AI tutoring is optional.
 
-1. Accept your invitation to the private repository and sign in to GitHub with the invited account.
+1. Open [Study Space on GitHub](https://github.com/ahthini/study-space). No invitation or GitHub account is needed to download it.
 2. [Download the app ZIP](https://github.com/ahthini/study-space/archive/refs/heads/main.zip). Alternatively, use the green **Code** button above and choose **Download ZIP**.
 3. Follow the instructions below for your computer. **Keep the whole folder together.** The launcher needs the other files.
 
@@ -32,7 +34,7 @@ You need a computer, a recent browser and Python 3.9 or newer. Python runs the a
 
 ### Using a coding assistant
 
-A private repository link alone does not install anything. Accept your invitation first. If your assistant cannot access the repository, download and extract the ZIP yourself. Open the extracted folder in a local coding tool that can run commands on your computer. A cloud workspace runs commands on its own machine. No AI tool is required.
+The link alone does not install the app. If your assistant cannot access the repository, download and extract the ZIP yourself. Open the extracted folder in a local coding tool that can run commands on your computer. A cloud workspace runs commands on its own machine. No AI tool is required.
 
 Use the **Copy** button on the block below and paste it into **Codex desktop** or **Claude Code** on the computer where you want to study. You can skip the optional AI and phone setup.
 
@@ -67,17 +69,17 @@ For a one-off session, skip Setup and use the **Start Study Space** launcher ins
 
 ## Build your first plan
 
-A new student starts at Level 1 with 0 XP. Open **Workbook library** for the subjects you select. The complete collection has 32 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
+A new student starts at Level 1 with 0 XP. Open **Guide library** for the subjects you select. The complete collection has 32 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
 
-![Setup screen with a fictional student named Sam](docs/setup.png)
+![Example setup screen](docs/setup.png)
 
-1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
+1. Enter a nickname, for example **Tini**. Pick one, two or all three modules. Leave completed modules unticked.
 2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
 3. Enter up to two study start times per day. Clear both time boxes for a regular day off. Allow enough time for the full guide, including breaks. The planner checks for at least one hour between starts.
 4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
 5. Select **Build my timetable**. Check the **Unscheduled** section if it appears. Open **My settings** to adjust your availability.
 
-Your plan updates as you finish work. Choose start times outside work and other commitments. The planner caps scheduled work at two sessions a day. Finishing early uses your original slot. When one task fills the whole day and another is eligible, Pip can offer a second task. **Yes** brings work forward and recalculates your XP forecast. **No** keeps your plan. If work cannot fit, use Pip’s availability or short-review options. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Workbook library**. Removing a module from your plan hides it and preserves progress.
+Your plan updates as you finish work. Choose start times outside work and other commitments. The planner caps scheduled work at two sessions a day. Finishing early uses your original slot. When one task fills the whole day and another is eligible, Pip can offer a second task. **Yes** brings work forward and recalculates your XP forecast. **No** keeps your plan. If work cannot fit, use Pip’s availability or short-review options. Missed sessions return to the queue on the next day. Exam days are kept free and the day before each exam is restricted to that subject. You can still open any selected guide from **Guide library**. Removing a module from your plan hides it and preserves progress.
 
 ## How to study
 
@@ -97,7 +99,7 @@ Your plan updates as you finish work. Choose start times outside work and other 
 
 - **Exam day recap** on each module card opens a short overview. Pick a week for the explanation, a self-check with a hidden answer and a link to the full guide. There are 10 FML weeks, 11 CV weeks including Week 0 and 11 Ethics weeks.
 - **Read lesson** on a recall card opens the corresponding workbook. Swipe up after answering or tap Next. **Just one question** starts a single recall card. **Revision feed** uses your energy setting in Optional practice and prioritises recent mistakes and upcoming topics. You can filter by module. Answering a card counts towards the recall streak. The first attempt on each card resets daily.
-- Open **Walk me through it** in a guide and select **Ask Pip to explain each step** for help with that example. The written walkthrough works without an AI model. **Sidebar** and **Dim** adjust the reader. **How to** includes a light mode switch.
+- Open **Check the result and reasoning** in a guide and select **Ask Pip to explain each step** for help with that example. The written walkthrough works without an AI model. **Sidebar** and **Dim** adjust the reader. **How to** includes a light mode switch.
 
 ### Changing your timetable
 
@@ -153,15 +155,15 @@ Skip this section if you only want the workbooks, practice questions and timer.
 
 - Use one operating system account per student. Paired browsers share one plan. No progress goes to GitHub. Keep backups private.
 - **Back up** with **How to → Save backup** after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore backup** replaces data and syncs it to paired devices. Only restore your own files.
-- **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same private repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
-- **Git users**. With Git installed and signed in to the invited GitHub account, choose **Setup → 2** to fetch the main branch. Review the latest commit and type **yes** to install. Option **6** toggles a daily version check after a Git install. It needs saved Git access in the background. Updates always require your approval.
+- **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
+- **Git users**. With Git installed, choose **Setup → 2** to fetch the main branch. Review the latest commit and type **yes** to install. Option **6** toggles a daily version check after a Git install. It needs saved Git access in the background. Updates always require your approval.
 - When using portable mode, stop the terminal before changing versions. Launch the new copy using the same computer account.
 
 ## Troubleshooting
 
 | Problem | What to try |
 | --- | --- |
-| The repository gives a 404 | Sign in with the account that received the invitation. Check that you accepted it. |
+| The repository gives a 404 | Check the repository address and try the download link above. |
 | Python is missing | Install Python 3.9 or newer using the links above. Close and reopen the launcher. |
 | Mac says the launcher cannot run | Check that you downloaded the trusted repository. Open Terminal, type `cd ` with a space, drag the extracted folder into Terminal, press Return, then run `python3 manage.py`. Leave system protections enabled. |
 | Windows closes the launcher or blocks it | Confirm the folder is extracted. In File Explorer, open the folder containing start.py, type `powershell` into the address bar and press Enter. Run `py -3 manage.py` or `python manage.py`. On a managed computer, ask IT about restrictions. |
@@ -171,4 +173,6 @@ Skip this section if you only want the workbooks, practice questions and timer.
 | Progress looks empty | Check the browser profile and address first. Restore your personal backup if needed. |
 | Ask Pip is unavailable | Check that Ollama is running and the named model finished downloading. The rest of the app works independently. |
 
-This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics covers Weeks 1–11. Week 10 covers superintelligence and agents. Week 11 is a policy critique workshop. Both include original practice based on lecture topics. The recordings are private and are not distributed. Existing timetables keep saved dates. Choose **Add Ethics** if suggested dates are available. This fills free slots after earlier Ethics weeks and updates daily XP estimates. Use **Timetable → Edit** to place new weeks listed as unscheduled, or preview **Rebalance**. Original university PDFs and recordings are excluded.
+This is an unofficial study aid. Check exam instructions and answers against the course portal. Ethics covers Weeks 1–11. Week 10 covers superintelligence and agents. Week 11 is a policy critique workshop. Both include original practice based on lecture topics. The recordings are private and are not distributed. Existing timetables keep saved dates. Use **Auto-schedule** under Untimetabled to preview free dates and apply them. This fills free slots for selected modules and updates daily XP estimates. Use **Timetable → Edit** to place new weeks listed as unscheduled, or preview **Rebalance**. Original university PDFs and recordings are excluded.
+
+On macOS, Setup builds a standalone WebKit window with Pip in the Dock. Install the Apple Command Line Tools with `xcode-select --install` if Swift is unavailable and rerun Setup. Open the .app rather than the fallback .command browser launcher. Only Optional practice folds away in today’s agenda. Guide library has one expandable list per subject.

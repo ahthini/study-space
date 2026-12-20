@@ -181,22 +181,52 @@ function workload(day=iso(new Date())){
  const defaults=profile.overrides?.[day]||profile.times[new Date(day+'T12:00').getDay()]
  const times=[...new Set([...here.map(x=>x.time),...defaults])]
  panel('Adjust workload',`<form id=work53><label>Study date<input id=day53 type=date required min="${today}" value="${day}"></label>
- <p>${used} done · ${here.length} still planned. Clear a start to move work forward, or add one to bring it closer.</p>
- ${[0,1].slice(used).map(i=>'<label>Remaining start '+(i+1)+'<input type=time id=slot53'+i+' value="'+(here[i]?.time||'')+'"></label>').join('')}
+ <p>${used} done · ${here.length} still planned</p>
+ <strong>Motivation</strong>
+ <div class="pace63" role="group" aria-label="Motivation">${['Rest','Low','Normal','Motivated'].map((name,i)=>'<button type="button" data-pace="'+name+'" aria-pressed="false">'+name+'<small>'+['Move remaining','One in total','Keep plan','Up to two'][i]+'</small></button>').join('')}</div>
+ <p id=hint63 aria-live=polite>Choose a pace or edit your start times. Preview before applying.</p>
+ ${[0,1].slice(used).map((_,i)=>'<label>Remaining start '+(i+1)+'<input type=time id=slot53'+i+' value="'+(here[i]?.time||'')+'"></label>').join('')}
  <small>Normal starts · ${times.join(', ')||'none'}. Choose only times you can study.</small>
  <p role=alert id=error53></p><button>Preview changes</button> <button type=button id=usual53>Weekly availability</button></form>`)
+ const fields=[...$('work53').querySelectorAll('[type=time]')]
+ const options=[...$('work53').querySelectorAll('[data-pace]')]
+ let pace=null
+ function mark(value){
+  pace=value
+  options.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.pace===value)))
+  $('error53').textContent=''
+ }
+ fields.forEach(f=>f.oninput=()=>{mark(null);$('hint63').textContent='Custom times · check the preview before applying.'})
+ for(const b of options)b.onclick=()=>{
+  mark(b.dataset.pace)
+  const current=here.map(x=>x.time).sort()
+  const chosen=pace==='Rest'?[]:pace==='Low'?current.slice(0,Math.max(0,1-used)):current.slice()
+  let note={Rest:'Move unfinished sessions to later dates. Completed work stays put.',Low:'Keep at most one session today, including completed work. Pip will offer shorter practice.',Normal:'Keep the current start times and return to standard practice.',Motivated:'Bring the next eligible workbook forward if there is room. Pip will offer mixed practice.'}[pace]
+  if(pace==='Motivated'){
+   for(const t of [...new Set([...defaults,...profile.times[new Date(day+'T12:00').getDay()]])].sort()){
+    if(!t||chosen.length>=fields.length||chosen.includes(t)||new Date(day+'T'+t)<=new Date())continue
+    if(scheduled.some(x=>!x.bonus&&x.date>day&&fits(profile,x,day,t,scheduled)))chosen.push(t)
+   }
+   if(used+chosen.length<2)note+=' No spare regular start. Enter a time only if you are free.'
+   else if(used+here.length===2)note='Already at the two-session limit. Pip can still offer mixed practice.'
+  }
+  chosen.sort()
+  fields.forEach((f,i)=>f.value=chosen[i]||'')
+  $('hint63').textContent=note
+ }
  $('day53').onchange=e=>{if(e.target.value>=today)workload(e.target.value)}
  $('usual53').onclick=()=>{$('revision').close();setup()}
  $('work53').onsubmit=e=>{
   e.preventDefault()
   const chosen=[...e.target.querySelectorAll('[type=time]')].map(t=>t.value).filter(Boolean).sort()
   const fail=s=>$('error53').textContent=s
+  if(pace==='Motivated'&&!chosen.length&&used<2)return fail('Choose a free start time or keep today as it is.')
   if(day<today||profile.off.includes(day)||profile.modules.some(m=>profile.dates[m]===day))return fail('Choose a study day outside your exams and days off.')
   if(day===today&&chosen.some(t=>mins(t)<now.getHours()*60+now.getMinutes()&&!here.some(x=>x.time===t)))return fail('Choose a future start.')
   const earlier=scheduled.filter(x=>x.date<day),waiting=scheduled.filter(x=>x.date>=day)
   const list=earlier.slice()
   for(const time of chosen){
-   const i=waiting.findIndex(x=>fits(profile,x,day,time,list))
+   const i=waiting.findIndex(x=>(pace!=='Motivated'||here.some(s=>s.time===time)||!x.bonus)&&fits(profile,x,day,time,list))
    if(i<0)return fail('No eligible session fits. Leave an hour between starts or choose another day.')
    list.push({...waiting.splice(i,1)[0],date:day,time})
   }
@@ -217,8 +247,14 @@ function workload(day=iso(new Date())){
   }
   if(waiting.length)return fail('Pip couldn’t fit '+waiting.length+' sessions. Try another day, add weekly availability, or remove an optional session first. Your plan is unchanged.')
   const changes=list.filter(s=>!scheduled.some(t=>t.id===s.id&&s.date===t.date&&s.time===t.time))
-  panel('Review workload',`<p>${changes.length} sessions move. Completed work stays in place.</p><button id=apply53>Apply changes</button> <button id=cancel53>Keep my timetable</button>${changes.map(x=>'<article>'+pretty(x.date)+' · '+x.time+' · '+names[x.m]+' · '+esc(x.title)+'</article>').join('')}`)
+  const earned=Math.max(0,xp()-get('baseline').value)
+  const remaining=Math.max(0,Math.round(thresholds31.at(-1)*profile.modules.reduce((n,m)=>n+[.16,.39,.45][m],0))-xp())
+  const target=forecast(today,earned,remaining,list).target
+  panel('Review workload',`<p>${changes.length} sessions move. Completed work stays in place.</p><p>${pace||'Custom'} · ${pretty(day)} · ${chosen.length} remaining</p><p>Today’s XP goal · ${target} XP</p><button id=apply53>Apply changes</button> <button id=cancel53>Keep my timetable</button>${changes.map(x=>'<article>'+pretty(x.date)+' · '+x.time+' · '+names[x.m]+' · '+esc(x.title)+'</article>').join('')}`)
   $('apply53').onclick=()=>{
+   if(pace==='Rest')profile.skip=day
+   else if(profile.skip===day)delete profile.skip
+   if(pace)ls.energy=JSON.stringify({...get('energy'),[day]:pace==='Rest'?'Low':pace})
    profile.overrides={...profile.overrides,[day]:chosen.concat(Object.values(profile.done).filter(s=>s.startsWith(day)&&!s.endsWith('extra')).map(s=>s.slice(11))).sort()}
    commitPlan(list)
   }
@@ -226,20 +262,21 @@ function workload(day=iso(new Date())){
  }
 }
 
-// Fill unused availability only. Keep existing workbook dates and completed slots.
-function ethicsAdditions(p,assigned,queue,now=new Date()){
- const pending=queue.filter(x=>x.m===2&&!x.bonus).sort((a,b)=>a.r-b.r)
- if(!pending.length||pending[0].r<9)return []
- const last=assigned.filter(x=>x.m===2&&!x.bonus).sort(chronological).at(-1)
- if(last&&last.r>=pending[0].r)return []
- const additions=[],d=new Date(now)
- for(let n=0;n<730&&pending.length&&iso(d)<p.dates[2];n++,d.setDate(d.getDate()+1)){
+
+// Preview only, preserve all existing dates, including finished sessions.
+function freeSlots(p,assigned,queue,now=new Date()){
+ const booked=[...assigned],added=[],d=new Date(now)
+ const pending=queue.slice().sort((a,b)=>p.dates[a.m].localeCompare(p.dates[b.m])||a.r-b.r)
+ for(let i=0;i<730&&pending.length&&iso(d)<p.modules.map(m=>p.dates[m]).sort().at(-1);i++,d.setDate(d.getDate()+1)){
   const date=iso(d)
   for(const time of [...(p.overrides?.[date]||p.times[d.getDay()])].sort()){
-   if(!pending.length)break
-   if(!time||new Date(date+'T'+time)<=now||last&&chronological({date,time},last)<=0)continue
-   if(fits(p,pending[0],date,time,assigned.concat(additions)))additions.push({...pending.shift(),date,time})
+   if(!time||new Date(date+'T'+time)<=now)continue
+   const j=pending.findIndex(x=>fits(p,x,date,time,booked)&&
+    (x.bonus||!booked.some(y=>!y.bonus&&y.m===x.m&&(y.r-x.r)*chronological(y,{date,time})<0)))
+   if(j<0)continue
+   const x={...pending.splice(j,1)[0],date,time}
+   added.push(x);booked.push(x)
   }
  }
- return pending.length?[]:additions
+ return added
 }
