@@ -154,9 +154,11 @@ Practice Room drills and opening a recap do not award XP. Level thresholds scale
 
 ### Focus with Pip
 
-![Study Room with adjustable focus timer, four soundscapes and volume control](docs/room.png)
+![Study Room with adjustable focus timer, four soundscapes and volume control](docs/study-room-preview.png)
 
-Open **Study Room** for a 25-minute focus timer and 5-minute break. Press Start for each interval. Completed focus periods count towards today's minutes. Choose rain, fireplace, waves or coffee shop and press **Play sound**. Close the room to study while the sound continues. Use the toolbar above a workbook to pause or adjust the volume. Reloading the tab ends playback and resets an unfinished timer.
+Open **Study Room** and set **Focus minutes** from 1 to 120, or keep the 25-minute default. Press **Start** to begin. Use **Take a break** for a five-minute break.
+
+Choose **Soft rain**, **Fireplace**, **Ocean waves** or **Coffee shop**. Press **Play sound** and adjust **Volume**. Audio continues when you close the room. Reopen **Study Room** from the workbook toolbar to change the sound or stop playback. Reloading the app stops playback and resets an unfinished timer.
 
 ### Optional AI tutor
 
