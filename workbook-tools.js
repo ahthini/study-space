@@ -90,12 +90,18 @@ const studyTools=(()=>{
   @media print{.rail64,.step64,.recall64{display:none!important}body .whyPanel>.hide64.hide64{display:block!important}}
   `)
   const theme=getComputedStyle(document.body)
-  const tokens=['base','panel','soft','accent'].map(k=>'--ss-'+k+':'+theme.getPropertyValue('--'+k)).join(';')
+  const tokens=['base','panel','soft','accent','ink','subtle','inner'].filter(k=>theme.getPropertyValue('--'+k)).map(k=>'--ss-'+k+':'+theme.getPropertyValue('--'+k)).join(';')
   css.textContent+=`
   @media screen{
    :root{${tokens}}
-   html body{--bg:var(--ss-base)!important;--panel:var(--ss-panel)!important;--paper:var(--ss-panel)!important;background:var(--ss-base)!important;color:#f2f3ff!important}
-   body :is(.sidebar,.studybox,.mcq,.wxLesson,.learnStep,.quick18,.whyPanel,.mastery){background:var(--ss-panel)!important;color:#f2f3ff}
+   html body{--ink:var(--ss-ink,#edf1ff);--muted:var(--ss-subtle,#adbbd4);--code:var(--ss-inner,var(--ss-panel));--accent:var(--ss-accent);--line:color-mix(in srgb,var(--ss-accent) 20%,var(--ss-base));scrollbar-color:var(--ss-soft) var(--ss-base)}
+   html{scrollbar-color:var(--ss-soft) var(--ss-base)}
+   body :is(.sidebar,aside,nav,details,.attempt,.example,.card,.quiz,.whyPanel){border-color:var(--line)}
+   body :is(.sidebar,aside.sidebar,details:not([class]),.attempt,.example,.card,.quiz){background-color:var(--ss-panel)}
+   body :is(.sidebar input,.sidebar select,pre,th){background-color:var(--ss-inner,var(--ss-soft));color:var(--ink)}
+   body .pipFace>circle:first-child{fill:var(--ss-soft)}
+   html body{--bg:var(--ss-base)!important;--panel:var(--ss-panel)!important;--paper:var(--ss-panel)!important;background:var(--ss-base)!important;color:var(--ss-ink,#f2f3ff)!important}
+   body :is(.sidebar,.studybox,.mcq,.wxLesson,.learnStep,.quick18,.whyPanel,.mastery){background:var(--ss-panel)!important;color:var(--ss-ink,#f2f3ff)}
    body :is(header.hero,main>header){background:linear-gradient(115deg,color-mix(in srgb,var(--subject64) 14%,var(--ss-base)),var(--ss-base))!important}
    body :is(.sidebar a.active,button:not(.good,.bad,.right,.wrong,.choice,.keyword,.term,.learn65,.pip53,[data-term])):not(:disabled){border-color:color-mix(in srgb,var(--ss-accent) 30%,transparent)}
    #print,#theme,#font,#size,#answers,.rail64 button:not(.learn65),button[onclick*="print("]{display:none!important}
@@ -173,14 +179,11 @@ const studyTools=(()=>{
    const end=tick?.closest('.mastery')||tick?.closest('label')||tick
    if(end)end.before(recall);else section.append(recall)
    action.onclick=()=>{
-    const ref=section.querySelector('.mcqitem,.studybox .question,.quiz-item,.q')||heading
-    const q=ref===heading?null:ref.querySelector('legend,strong,:scope>p,:scope>b')
-    const challenge=q?[clean(q),clean(ref.querySelector('strong+p')),...Array.from(ref.querySelectorAll('button:not(.check-answer),label'),el=>clean(el).replace(/^[✓✗]\s*/,''))].filter(Boolean).join(' · '):[
-     'Explain this idea in your own words. What would you use it for, and when would it fail?',
-     'Imagine applying this to a photograph. What goes in, what changes and what would you see?',
-     'Think of a decision involving AI. Who could be affected, and how would this principle change your advice?'
-    ][x.m]
-    const box=panel('From memory','<em>'+esc(clean(heading))+'</em><h3>'+esc(challenge)+'</h3><p>Say your answer aloud or write it on paper before checking.</p><button id=compare64>Check against the lesson</button>')
+    const targets=[...section.querySelectorAll('[data-solution]')]
+    const ref=targets[Number(action.dataset.turn||0)%targets.length]||section.querySelector('.bridge68 div,.learnStep p,p:not(:empty)')||heading
+    action.dataset.turn=Number(action.dataset.turn||0)+1
+    const q=ref,challenge=ref.dataset.cue||'What is a key point from this section?'
+    const box=panel('From memory','<em>'+esc(clean(heading))+'</em><h3>'+esc(challenge)+'</h3><details><summary>Reveal answer</summary><p>'+esc(ref.dataset.solution||clean(ref))+'</p></details><button id=compare64>View lesson</button>')
     $('compare64').onclick=()=>{box.close();ref.scrollIntoView({block:'center'});ref.classList.add('found64');setTimeout(()=>ref.classList.remove('found64'),2200)}
     const retry=document.createElement('button')
     retry.textContent='Save for review'
@@ -357,7 +360,7 @@ const learning66=(()=>{
   const list=get('history66',[]).filter(t=>t.m===m),first=new Map()
   const wrap=document.createElement('details')
   wrap.innerHTML='<summary>Progress graphs and Pip’s suggestions</summary><select aria-label="Period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="0">All time</option></select> <select aria-label="Graph">'+['Accuracy by day','Weekly topics','Study activity','First recorded attempts','Later-day retries','Misses by exercise'].map(t=>'<option>'+t+'</option>').join('')+'</select><div></div>'
-  box.querySelector('header').after(wrap)
+  wrap.open=true;box.querySelector('header').after(wrap)
   const [period,chart]=wrap.querySelectorAll('select'),out=wrap.lastChild
   function draw(){
    first.clear()

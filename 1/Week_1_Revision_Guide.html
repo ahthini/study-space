@@ -337,7 +337,7 @@ function quiz(root,bank,k,report=false,after=()=>{}){
  'Given this explanation — '+c[2]+'. What outcome should you look for when you run this check — '+c[3]+'?'
  ][t]
  }
- let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
+ card.dataset.cue=prompt;card.dataset.solution=opts[0][0];let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
  card.innerHTML='<b>'+(b+1)+'. '+esc(prompt)+'</b>';for(let idx of answer?.order||shuffle(seq(4))){let bt=el('button','choice');card.append(bt);bt.textContent=opts[idx][0];bt.dataset.op=idx
  if(answer){bt.disabled=true;if(!idx||idx===answer.idx){bt.classList.add(idx?'wrong':'right');bt.textContent=(idx?'✗ Your choice · ':'✓ Correct · ')+bt.textContent}}
  bt.onclick=()=>{let pos=card.getBoundingClientRect().top;let v=get(k);award30(n,idx===0);v.q??={};v.q[n]={idx,ok:idx===0,first:v.history?.[n]??(idx===0),order:all('button',card).map(x=>+x.dataset.op)};set(k,v);draw();after();let next=all('.question',box)[b];window.scrollBy(0,next.getBoundingClientRect().top-pos);$('button:not(:disabled)',next.nextElementSibling||next)?.focus({preventScroll:true})}}
@@ -394,6 +394,11 @@ function weekPage(i){
  const context75={"1": "Differentiation here means measuring the change between nearby pixels. A noisy pixel can look like a sudden edge. A small local average before measuring the change reduces these false edges, although too much averaging hides real detail. Smoothing can also blur the location of an edge. Sharpening boosts rapid brightness changes, so it can amplify noise along with fine edges.", "3": "A repeating pattern needs enough samples to distinguish its peaks and troughs. The Nyquist sampling rate is twice the highest retained frequency. Sample above that rate and remove faster variations before reducing resolution. When filtering, read from the original array and write to a fresh one. Otherwise the next window may include a pixel you just changed.", "4": "A wide filter repeats many multiplications at each pixel. The fast Fourier transform (FFT) converts an image and a padded kernel into frequency components. Multiply corresponding components and transform back. For large kernels the saved work can outweigh the transform cost. For example, an 8-bit grey pixel has 2⁸ = 256 possible levels. A Gaussian filter gives the central pixel the most weight and progressively less to more distant neighbours.", "5": "Walk along a vertical stripe and the brightness stays constant. Walk across it and the brightness repeats. A frequency plot shows the direction of that repetition, so the peaks lie along the horizontal axis. Across a vertical edge the x derivative responds. On a constant row of intensity c, a zero-sum derivative filter gives c × 0 = 0 away from the border.", "6": "A real sinusoid combines waves rotating in opposite directions. In the Fourier transform the coefficients at opposite frequencies are complex conjugates. Their magnitudes match. A centred spectrum places the constant component (DC) in the middle. The transform treats opposite borders as neighbours, so a mismatch creates a sharp seam with energy at many frequencies.", "7": "When averaging frames, align the scene first. Independent noise with mean zero tends to cancel across frames, while a moving object blurs and a persistent offset remains. A constant input of 10 becomes 10 times the sum of the averaging weights. They must sum to one to preserve brightness."}[j+1]
  if(context75){const note=el("p");note.textContent=context75;area.append(note)}
  quiz(area,seq(5).map(t=>[i,j,t]),k,false,weeklyStats)
+ {const [cue,solution]=w.items[j][1],extra=el('details')
+ extra.dataset.cue=cue;extra.dataset.solution=solution
+ const title=el('summary');title.textContent='Extra check · '+cue
+ const body=el('p');body.textContent=solution
+ extra.append(title,body);area.append(extra)}
  written(area,k,0,w.items[j][0][0]+' Explain in your own words.',[w.items[j][0][1]],weeklyStats);task(area,i,j,k,1)
  if(j>0&&(i+j)%3===0){
  const other=w.cases[j-1]

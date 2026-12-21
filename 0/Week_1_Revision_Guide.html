@@ -476,7 +476,7 @@ if(i===0){
 const ranges=recap?topics.map((_,j)=>j):i===0?[0,Math.floor(topics.length/2),topics.length-1]:[i-1,i-1,i-1];
 function fresh(){
  if(recap)return {exam26:true,items:shuffle(review26.map((_,j)=>({j,correct:0,order:shuffle([0,1,2])})))}
- const n=i&&topics[i-1].some(pair=>pair[1].length>55)?3:2
+ const n=i?3:2
  return {items:shuffle(ranges.slice(0,n).map((j,k)=>({j,correct:i&&!recap?(k+i)%3:Math.floor(Math.random()*3),reverse:recap||!i?Math.random()<.5:k===1,order:shuffle([0,1,2])}))) }}
 let state=record[l.id]||fresh();
 function save(){record[l.id]=state;try{localStorage.setItem(key,JSON.stringify(record))}catch{document.querySelector('.quizmeter').textContent='Storage unavailable. Keep this page open.'}update()}
@@ -492,6 +492,8 @@ items.forEach((item,k)=>{
 if(item.pick==null&&idx!==k)return;
 const {j,correct,reverse,order,pick}=item,exam=state.exam26&&review26[j],pairs=exam?exam.slice(1,4).map(x=>[x,x]):topics[j],box=document.createElement('div');box.className='mcqitem';
 const prompt=document.createElement('strong');prompt.textContent=(k+1)+'. '+(reverse?'Which description fits “'+pairs[correct][0]+'”?':'Which option best matches this description?');
+box.dataset.cue=exam?exam[0]:reverse?'What does '+pairs[correct][0]+' mean?':pairs[correct][1]+' — name the term.'
+box.dataset.solution=exam?exam[1]+' — '+exam[4]:pairs[correct][reverse?1:0]
 if(exam)prompt.textContent=(k+1)+'. '+exam[0];box.append(prompt);
 if(!reverse&&!exam){const p=document.createElement('p');p.textContent=pairs[correct][1];box.append(p)}
 for(let v of order){const button=document.createElement('button');button.textContent=pairs[v][reverse?1:0];button.disabled=pick!=null;

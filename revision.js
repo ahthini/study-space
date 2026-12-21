@@ -13,15 +13,16 @@ function recap(m,r=-1){
  const list=revisionData.summaries[m]
  const html=list.map(([title,idea,rule,detail,q,a],i)=>r>=0&&i!==r?'':`
  <article><em>${weekName(m,i)}</em><h3>${esc(title)}</h3><p>${esc(idea)}</p><p><b>${esc(rule)}</b></p>
+ <p>${esc(detail)}</p>${study97.summary(m,i)}<details><summary>${esc(q)}</summary>${esc(a)}</details>
  ${r<0?'<button data-week="'+i+'">Review '+weekName(m,i)+'</button>':
- '<p>'+esc(detail)+'</p><details><summary>'+esc(q)+'</summary>'+esc(a)+'</details><button id=fullBook>Open full guide</button>'}</article>`).join('')
+ '<button id=fullBook>Open full guide</button>'}</article>`).join('')
  const box=panel(names[m]+' · Exam day recap',`<p>${pretty(profile.dates[m])} · ${esc(profile.examTimes?.[m]||'')} ${m===2?' · Covers weeks 1–11':''}</p>
- <select aria-label="Recap week" id=scanWeek><option value="-1">All weeks · quick scan</option>${list.map(([title],i)=>'<option value="'+i+'">'+weekName(m,i)+' · '+esc(title)+'</option>').join('')}</select>
- ${html}${r>=0?'<button data-week="-1">All weeks</button> '+(r?'<button data-week="'+(r-1)+'">Previous</button> ':'')+(r+1<list.length?'<button data-week="'+(r+1)+'">Next week →</button>':''):''}`)
+ <select aria-label="Recap week" id=scanWeek><option value="-1">All weeks · one-hour recap</option>${list.map(([title],i)=>'<option value="'+i+'">'+weekName(m,i)+' · '+esc(title)+'</option>').join('')}</select>
+ <p>Spend ${m===0?5:4} minutes per week. Use the remaining ${m===0?10:16} minutes to retry the checks you found hardest.</p>${html}${r>=0?'<button data-week="-1">All weeks</button> '+(r?'<button data-week="'+(r-1)+'">Previous</button> ':'')+(r+1<list.length?'<button data-week="'+(r+1)+'">Next week →</button>':''):''}`)
  $('scanWeek').value=r
  $('scanWeek').onchange=e=>recap(m,+e.target.value)
  box.querySelectorAll('[data-week]').forEach(b=>b.onclick=()=>recap(m,+b.dataset.week))
- if(r>=0)$('fullBook').onclick=()=>{box.close();document.querySelector('[data-open="'+m+'-'+r+'"]').click()}
+ if(r>=0)$('fullBook').onclick=()=>{box.close();document.querySelector('#library55 [data-open="'+m+'-'+r+'"]').click()}
 }
 function recalls(){
  return Object.keys(ls).filter(k=>k.startsWith('@bite/')||k.startsWith('recall53/')).map(k=>get(k))
@@ -64,7 +65,7 @@ function feed(count=5,module=-1,only=null){
   if(only)$('subject53').hidden=true
  $('subject53').value=module
   $('subject53').onchange=e=>feed(count,+e.target.value)
-  $('lesson54').onclick=()=>{box.close();document.querySelector('[data-open="'+c.m+'-'+c.r+'"]').click()}
+  $('lesson54').onclick=()=>{box.close();document.querySelector('#library55 [data-open="'+c.m+'-'+c.r+'"]').click()}
   let startY
   box.ontouchstart=e=>{startY=e.touches[0].clientY}
   box.ontouchend=e=>{if(startY-e.changedTouches[0].clientY>65&&box.scrollHeight<=box.clientHeight+1)$('next53')?.click()}
@@ -118,11 +119,13 @@ function revisionUI(all,today,queue){
  const f=forecast(today,earned,remaining)
  const coach=$('coach')
  const pace=!remaining?'Level 25 reached':f.short?'Estimated gap of '+f.short+' XP. Try daily recall or more first attempts.':'On track for level 25 at the estimated pace.'
- coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Quick practice</button><button id=feed53>Revision feed</button></div>
+ coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Quick practice</button><button id=exam97>Exam-style practice</button><button id=stats97>Revision insights</button><button id=tools99>Revision tools</button></div>
  <div class=xp55><strong>Daily XP goal · ${earned} / ${f.target} XP</strong> · ${pace} <p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
  ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></div>`)
+ $('stats97').onclick=()=>growth.insights(profile.modules[0])
+ $('exam97').onclick=()=>study97.exam()
  $('one53').onclick=()=>feed(1)
- $('feed53').onclick=()=>feed({Low:3,Normal:5,Motivated:12}[$('energy').value]||5)
+ $('tools99').onclick=()=>tools99()
  document.querySelectorAll('#dashboard .grid section').forEach((card,i)=>{
   const b=document.createElement('button');b.textContent='Exam day recap';b.className='recap53'
   b.onclick=()=>recap(profile.modules[i]);card.append(b)

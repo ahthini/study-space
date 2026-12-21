@@ -1,17 +1,17 @@
 
-#lab44{width:min(94vw,760px);max-width:94vw;max-height:90dvh;overflow:auto;padding:clamp(15px,4vw,32px);line-height:1.6;overflow-wrap:anywhere;background:#191a30;color:#f4f5ff;border:1px solid #565481;border-radius:22px}
+#lab44{width:min(94vw,760px);max-width:94vw;max-height:90dvh;overflow:auto;padding:clamp(15px,4vw,32px);line-height:1.6;overflow-wrap:anywhere;background:var(--surface,#191a30);color:var(--ink,#f4f5ff);border:1px solid var(--rim,#565481);border-radius:22px}
 #lab44::backdrop{background:#060918bf}
-#lab44 :is(button,select,input,textarea){font:inherit;color:#f7f7ff;background:#292b48;border:1px solid #565981;border-radius:12px;min-height:44px;padding:9px 13px;max-width:100%;margin:4px 0}
-#lab44 button:hover,#lab44 button.primary{background:#6245ce}
+#lab44 :is(button,select,input,textarea){font:inherit;color:var(--ink,#f7f7ff);background:var(--inner,#292b48);border:1px solid var(--rim,#565981);border-radius:12px;min-height:44px;padding:9px 13px;max-width:100%;margin:4px 0}
+#lab44 button:hover,#lab44 button.primary{background:var(--primary,#6245ce)}
 #lab44 :is(select,textarea){width:100%}
-#lab44 input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle;accent-color:#78e2cc}
+#lab44 input[type=checkbox]{min-height:0;width:19px;height:19px;vertical-align:middle;accent-color:var(--highlight,#78e2cc)}
 #lab44 .bar44{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-#lab44 small,#lab44 summary{color:#9cead8;font:inherit;cursor:pointer}
+#lab44 small,#lab44 summary{color:var(--highlight,#9cead8);font:inherit;cursor:pointer}
 #lab44 h2{font-size:1.35rem;line-height:1.4;margin:18px 0}
-#lab44 section{background:transparent;margin:14px 0;padding:14px 0;border:0;border-top:1px solid #444766}
+#lab44 section{background:transparent;margin:14px 0;padding:14px 0;border:0;border-top:1px solid var(--rim,#444766)}
 #lab44 label{display:block;margin:9px 0}
 #lab44 output{display:block;color:#ffdb97;white-space:pre-wrap}
 #lab44 details{padding:10px 0;background:transparent;border:0}
 #lab44 svg{display:block;width:100%;max-width:440px;margin:auto}
-#lab44 progress{width:100%;accent-color:#88efd4}
+#lab44 progress{width:100%;accent-color:var(--highlight,#88efd4)}
 #player37 #book44{min-height:38px;margin:0;padding:6px;font-size:14px}#launch44{white-space:normal}

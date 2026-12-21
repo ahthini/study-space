@@ -35,7 +35,7 @@ function quiz(root,bank,k,report=false,after=()=>{}){
  $('.retry',box).onclick=()=>{for(let n of order)if(q[n]&&!q[n].ok){s.history??={};s.history[n]=false;delete q[n]}set(k,s);draw();after();$('.question:not(.answered)',box)?.scrollIntoView({block:'center'})}
  $('.restart',box).onclick=()=>{if(confirm('Reset this quiz and shuffle the questions?')){set(k,{...get(k),q:{},history:{},order:null});draw();after()}}
  order.forEach((n,b)=>{let [i,j,t]=bank[n], [prompt,opts]=question(i,j,t),answer=q[n],card=el('div','question'+(answer?' answered':''));box.append(card)
- let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
+ card.dataset.cue=prompt;card.dataset.solution=opts[0][0];let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
  card.innerHTML='<b>'+(b+1)+'. '+esc(prompt)+'</b>';for(let idx of answer?.order||shuffle(seq(4))){let bt=el('button','choice');card.append(bt);bt.textContent=opts[idx][0];bt.dataset.op=idx
  if(answer){bt.disabled=true;if(!idx||idx===answer.idx){bt.classList.add(idx?'wrong':'right');bt.textContent=(idx?'✗ Your choice · ':'✓ Correct · ')+bt.textContent}}
  bt.onclick=()=>{let pos=card.getBoundingClientRect().top;let v=get(k);v.q??={};v.q[n]={idx,ok:idx===0,first:v.history?.[n]??(idx===0),order:all('button',card).map(x=>+x.dataset.op)};set(k,v);draw();after();let next=all('.question',box)[b];window.scrollBy(0,next.getBoundingClientRect().top-pos);$('button:not(:disabled)',next.nextElementSibling||next)?.focus({preventScroll:true})}}

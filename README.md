@@ -57,13 +57,13 @@ Read the README and inspect the installation scripts first.
 - Preserve any existing progress and personal settings.
 - Do not modify the GitHub repository, push changes or upload personal files.
 
-Please also fully configure Ask Pip, the built-in AI tutor.
+Only if I opt in, configure Ask Pip, the built-in AI tutor.
 
 - Install Ollama if it is not already installed.
 - Run Study Space Setup option 3.
 - Download the required qwen2.5:1.5b model.
 - Configure Ollama to start automatically with Study Space.
-- Check whether my computer supports the optional visual AI features and configure them if suitable.
+- Check whether my computer supports the optional visual AI features and configure them if I choose vision.
 - Test Ask Pip with a sample question and confirm it responds correctly.
 
 Please handle as much of the setup automatically as possible, only asking me questions when necessary. Do not modify the original app's source code.
@@ -81,7 +81,7 @@ A new student starts at Level 1 with 0 XP. Open **Guide library** for the subjec
 
 ![Example setup screen](docs/setup.png)
 
-1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
+1. Enter a nickname, for example **Tini**. Pick one, two or all three modules. Leave completed modules unticked.
 2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
 3. Enter up to two study start times per day. Clear both time boxes for a regular day off. Allow enough time for the full guide, including breaks. The planner checks for at least one hour between starts.
 4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
@@ -99,15 +99,30 @@ Your plan updates as you finish work. Choose start times outside work and other 
 | Understand a calculation | Open **Practice Room → Maths Lab**. Try a worked example, guided steps, an independent attempt or timed practice. |
 | Revise a specific topic | Filter Practice Room by module or week. Review mistakes and due questions. Written marking uses suggested answers and self-assessment. |
 | Experiment | Use the interactive diagrams for your selected modules. |
-| See the bigger picture | See **Study timetable** and use the weekly arrows beneath the calendars. Only **Optional practice** folds away on the dashboard. |
+| See the bigger picture | See **Study timetable** and use the weekly arrows beneath the calendars. |
 | Unlock themes | Open **Themes and levels**. The 25 levels adjust to the modules selected. |
 | Find help later | Select **How to** in the header. |
 
-### Quick revision and recall
+### Which practice should I choose?
 
-- **Exam day recap** on each module card opens a short overview. Pick a week for the explanation, a self-check with a hidden answer and a link to the full guide. There are 10 FML weeks, 11 CV weeks including Week 0 and 11 Ethics weeks.
-- **Read lesson** on a recall card opens the corresponding workbook. Swipe up after answering or tap Next. **Just one question** starts a single recall card. **Revision feed** uses your energy setting in Optional practice and prioritises recent mistakes and upcoming topics. You can filter by module. Answering a card counts towards the recall streak. The first attempt on each card resets daily.
-- Open **Check the result and reasoning** in a guide and select **Ask Pip to explain each step** for help with that example. The written walkthrough works without an AI model. **Sidebar** and **Dim** adjust the reader. **How to** includes a light mode switch.
+For a first session, open a workbook in **Today’s agenda**, study one section and try the quiz. Under **Try from memory**, answer before selecting **Reveal answer**. Revisit the lesson if you need more context.
+
+| Goal | Dashboard control |
+| --- | --- |
+| Spend five minutes reviewing | **Quick practice** → **Covered topics** limits questions to completed workbooks. If you haven’t completed one, choose a module instead. Use **Another question** to continue. |
+| Tackle harder questions | **Exam-style practice** gives you applied questions by module. |
+| Practise under time pressure | **Revision tools → Timed mock exam**. Choose the module, minutes and question count. The mock submits when time runs out. Compare written answers with the suggested solutions. |
+| Decide what to revisit | **Revision insights** shows charts by module. Use **Revision tools → Adaptive revision** to practise weaker topics. |
+| Look up a formula | **Revision tools → Formula library**. Select your module and search by term or symbol. |
+| Refresh a whole module | **Exam day recap** on the module card collects weekly summaries and self-checks. |
+
+Some practice material is AI-generated. These questions are unofficial. Check disputed answers and exam rules against your course materials.
+
+### While a workbook is open
+
+- Press **⌘F** on Mac or **Ctrl+F** on Windows to find a term. Use **Sidebar** to jump between sections.
+- Open **Calculator** to keep the question visible. Try `sqrt(3^2+4^2)` for 5. **log₁₀**, **log₂** and **ln** use different bases. Check **DEG** or **RAD** before using trigonometry. **Ans** reuses the last result. Expand **Vectors and statistics** for dot products, norms, 2 × 2 determinants and population standard deviation.
+- **Check the result and reasoning** works offline. For a follow-up, use **Ask Pip** after setting up the optional tutor below.
 
 ### Changing your timetable
 
@@ -149,7 +164,7 @@ Skip this section if you only want the workbooks, practice questions and timer.
 
 1. Install [Ollama](https://ollama.com/download) on your computer and open it.
 2. With Ollama running, open **Setup** and enter **3**. Reply **yes** to download the text model (`qwen2.5:1.5b`) and start Ollama with Study Space. You can decline the second, larger download (`gemma3:4b`) if you don't need photos. Downloads require internet, disk space and enough memory for your model. Option **4** disables future launches by Study Space.
-3. Highlight the part of a workbook you want help with and select **Ask Pip**. Ask about a calculation or attach a clear photo of your working. Check that Pip read handwritten symbols correctly. Select **Give practice feedback** for a suggested answer and correction. Feedback is unofficial.
+3. Highlight the part of a workbook you want help with and select **Ask Pip**. Ask about a calculation or attach a clear photo of your working. Check that Pip read handwritten symbols correctly. Press **Enter** to send or **Shift+Enter** for a new line. Open **Quick prompts** for a worked example or select **Review my attempt** for a suggested answer and correction. Feedback is unofficial.
 4. Tick **Remember this question** to keep your latest successful question for that topic. Pip also uses your practice mistakes. Use **How to → Forget remembered questions** to clear the notes. The image goes to your computer's local model and is not saved in your study backup.
 
 ### Optional phone connection
@@ -167,7 +182,7 @@ Skip this section if you only want the workbooks, practice questions and timer.
 - **Mac** — An isolated update rebuilt the desktop launcher. The automatic backup and updated progress file matched the original byte for byte. The test simulated the login service restart.
 
 - Use one operating system account per student. Paired browsers share one plan. No progress goes to GitHub. Keep backups private.
-- **Back up** with **How to → Save backup** after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore backup** replaces data and syncs it to paired devices. Only restore your own files.
+- **Back up** with **Save backup** in the dashboard header after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore** replaces data and syncs it to paired devices. Only restore your own files.
 - **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
 - **Git users**. With Git installed, choose **Setup → 2** to fetch the main branch. Review the latest commit and type **yes** to install. Option **6** toggles a daily version check after a Git install. It needs saved Git access in the background. Updates always require your approval.
 - When using portable mode, stop the terminal before changing versions. Launch the new copy using the same computer account.

@@ -147,6 +147,7 @@ function initSpace(){
  attachPip(doc,x)
  $('notes64').onclick=()=>studyTools.notebook()
  studyTools.attach(doc,x)
+ paper98.attach(doc,x)
  if(x.bonus)return
  const check=()=>{
  if(current!==x||!$('reader').open)return
@@ -219,7 +220,18 @@ function initSpace(){
  $('change').onclick=()=>{rest=!rest;$('reset').click()}
  tick();setInterval(tick,500)
  let request87=0
- $('tutor').addEventListener('close',()=>{request87++;$('send').disabled=false;$('reply').classList.remove('thinking')})
+ function pipBusy(busy){
+  const head=$('tutor').querySelector('.pipHead')
+  head.classList.toggle('thinking',busy)
+  head.querySelector('h2').textContent=busy?'Pip is thinking…':'Ask Pip'
+  $('tutor').querySelectorAll('.pipShortcuts button,#send').forEach(b=>b.disabled=busy)
+  if(busy){
+   $('tutor').querySelector('.pipShortcuts').open=false
+   $('reply').textContent=''
+   $('tutor').scrollTop=0
+  }
+ }
+ $('tutor').addEventListener('close',()=>{request87++;pipBusy(false)})
  $('question').onkeydown=e=>{
   if(e.key!=='Enter'||e.shiftKey||e.isComposing||e.keyCode===229)return
   e.preventDefault()
@@ -259,7 +271,7 @@ function initSpace(){
  $('send').onclick=async()=>{
  if(!$('question').value.trim()&&!$('vision').files.length)return
  const seq87=++request87,topic87=current,ref87=$('ref').textContent
- $('reply').classList.add('thinking');$('send').disabled=true;$('reply').innerHTML=pet(xp())+' Pip is thinking…'
+ pipBusy(true)
  try{
  const question=$('question').value||'Explain this image step by step.',image=await imageForPip($('vision').files[0])
  if(!image&&pipHelp.pixel.test(ref87)&&question.startsWith('Show a different worked example.')){
@@ -272,6 +284,6 @@ function initSpace(){
  $('reply').scrollIntoView({block:'start'})
  if($('remember').checked&&current){const notes=get('pipNotes');notes[current.id]=question.slice(0,400);ls.pipNotes=JSON.stringify(notes)}
  }catch{if(seq87!==request87)return;$('reply').textContent='Check the image and local model. Text needs qwen2.5:1.5b and Vision needs gemma3:4b. Open from the launcher to connect.'}
- finally{if(seq87===request87){$('reply').classList.remove('thinking');$('send').disabled=false}}
+ finally{if(seq87===request87){pipBusy(false)}}
  }
 }

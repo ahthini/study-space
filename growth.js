@@ -37,6 +37,11 @@ function insights(m){
  return set.length?'<h3 class="status62 s'+k+'">'+labels[k]+' · '+set.length+'</h3>'+set.map(row=>'<button class="topic62" data-drill="'+row.key+'">'+esc(row.x.title)+'<small>'+(row.n?row.r+' / '+row.n+' correct · ':'')+(row.miss?'Review missed practice':row.key[0]==='N'?'Calculation':'Written practice')+' →</small></button>').join(''):''
  }).join(''))
  learning66.insights(box,m,rows)
+ const filter=document.createElement('select')
+ filter.setAttribute('aria-label','Insights module')
+ for(const id of profile.modules)filter.add(new Option(names[id],id,false,id===m))
+ filter.onchange=()=>insights(+filter.value)
+ box.querySelector('header').after(filter)
  box.querySelectorAll('[data-drill]').forEach(b=>b.onclick=()=>{box.close();window.practiceTopic(b.dataset.drill)})
 }
 const prior=new Map()
@@ -58,9 +63,7 @@ function decorate(all,assigned){
  const link=card.querySelector('.start57')
  if(first){link.dataset.open=first.id;link.textContent='Next · '+weekName(m,first.r)+' → '+timesFor(first)+' min';link.title=first.title}
  else link.textContent='Review from the start →'
- const inspect=document.createElement('button')
- inspect.className='inspect62';inspect.textContent='Revision insights →';inspect.onclick=()=>insights(m)
- card.querySelector('.recap53').before(inspect)
+
  })
  for(const row of document.querySelectorAll('#agenda45 .item45')){
  const x=all.find(g=>g.id===row.querySelector('[data-open]').dataset.open)
@@ -115,5 +118,5 @@ function celebrate(id,before){
  }
  if(next)$('continue62').onclick=()=>{leave();setTimeout(()=>$('library55').querySelector('[data-open="'+next.id+'"]')?.click(),60)}
 }
-return {rank,crown,decorate,begin,celebrate}
+return {insights,rank,crown,decorate,begin,celebrate}
 })()

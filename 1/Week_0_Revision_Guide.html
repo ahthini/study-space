@@ -423,7 +423,7 @@ function quiz(root,bank,k,report=false,after=()=>{}){
  'Given this explanation — '+c[2]+'. What outcome should you look for when you run this check — '+c[3]+'?'
  ][t]
  }
- let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
+ card.dataset.cue=prompt;card.dataset.solution=opts[0][0];let z=by[sid(i,j)]??={i,j,n:0,h:0,attempt:0};z.n++;if(answer)z.attempt++;if(answer?.ok)z.h++
  card.innerHTML='<b>'+(b+1)+'. '+esc(prompt)+'</b>';for(let idx of answer?.order||shuffle(seq(4))){let bt=el('button','choice');card.append(bt);bt.textContent=opts[idx][0];bt.dataset.op=idx
  if(answer){bt.disabled=true;if(!idx||idx===answer.idx){bt.classList.add(idx?'wrong':'right');bt.textContent=(idx?'✗ Your choice · ':'✓ Correct · ')+bt.textContent}}
  bt.onclick=()=>{let pos=card.getBoundingClientRect().top;let v=get(k);award30(n,idx===0);v.q??={};v.q[n]={idx,ok:idx===0,first:v.history?.[n]??(idx===0),order:all('button',card).map(x=>+x.dataset.op)};set(k,v);draw();after();let next=all('.question',box)[b];window.scrollBy(0,next.getBoundingClientRect().top-pos);$('button:not(:disabled)',next.nextElementSibling||next)?.focus({preventScroll:true})}}
@@ -480,6 +480,11 @@ function weekPage(i){
  const context75={"1": "A crop changes the corner you count from. A ball can stay still while its address changes. Recolouring the ball changes its pixel values but leaves the address alone.", "10": "Homogeneous coordinates can describe the same point at different scales. Divide every entry by the last one when it is nonzero. For example, (8, 4, 2) becomes (4, 2, 1), so the ordinary point is (4, 2)."}[j+1]
  if(context75){const note=el("p");note.textContent=context75;area.append(note)}
  quiz(area,seq(5).map(t=>[i,j,t]),k,false,weeklyStats)
+ {const [cue,solution]=w.items[j][1],extra=el('details')
+ extra.dataset.cue=cue;extra.dataset.solution=solution
+ const title=el('summary');title.textContent='Extra check · '+cue
+ const body=el('p');body.textContent=solution
+ extra.append(title,body);area.append(extra)}
  if(+i===0&&j===0){written(area,k,0,'How could you turn the ball blue without moving it?',['Keep x and y fixed and change the RGB value.'],weeklyStats);written(area,k,1,'Why can cropping make a still ball look as if it moved?',['The origin changes. Compare both positions from the same starting corner.'],weeklyStats)}else written(area,k,0,w.items[j][0][0]+' Explain in your own words.',[w.items[j][0][1]],weeklyStats);if(+i!==0||j!==0)task(area,i,j,k,1)
  if(j>0&&(i+j)%3===0){
  const other=w.cases[j-1]

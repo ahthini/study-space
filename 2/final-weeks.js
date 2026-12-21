@@ -30,7 +30,7 @@ function questions(holder,items,i){
  }
  update()
  items.forEach(([prompt,a,b,why],j)=>{
-  const row=document.createElement('div');row.className='q'
+  const row=document.createElement('div');row.className='q';row.dataset.cue=prompt;row.dataset.solution=a+' — '+why
   const key=prefix+j
   row.innerHTML='<p><b>'+(j+1)+'.</b> '+prompt+'</p>'
   const feedback=document.createElement('output')
@@ -76,6 +76,14 @@ sections.forEach((l,i)=>{
  <button class=next>${i===sections.length-1?'Finish recap &amp; view progress':'Mark complete &amp; continue →'}</button>`
  $('lessons').append(el)
  questions(el.querySelector('.questions'),l.quiz,i)
+ if(l.flow?.length>1){
+ const extra=document.createElement('details')
+ extra.dataset.cue='Reconstruct the steps for '+l.title+' in order, starting with '+l.flow[0]+'.'
+ extra.dataset.solution=l.flow.join(' → ')+'. '+l.caption
+ const title=document.createElement('summary');title.textContent='Extra check · '+extra.dataset.cue
+ const body=document.createElement('p');body.textContent=extra.dataset.solution
+ extra.append(title,body);el.querySelector('.questions').after(extra)
+ }
  const tick=el.querySelector('input')
  tick.checked=localStorage[base+i]==='yes'
  tick.onchange=()=>{localStorage[base+i]=tick.checked?'yes':'no';refresh()}
