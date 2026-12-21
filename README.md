@@ -8,7 +8,7 @@ A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics.
 
 **Using portable mode?** Open the extracted folder and double-click **Start Study Space.command** on Mac or **Start Study Space.bat** on Windows. Keep the small terminal window open while you study.
 
-![Study Space dashboard with a sample student's agenda and module progress](docs/dashboard.png)
+![Tini’s dashboard with today’s agenda, revision tools and module progress](docs/dashboard.png)
 
 ## First time here?
 
@@ -79,7 +79,7 @@ For a one-off session, skip Setup and use the **Start Study Space** launcher ins
 
 A new student starts at Level 1 with 0 XP. Open **Guide library** for the subjects you select. The complete collection has 32 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
 
-![Example setup screen](docs/setup.png)
+![Tini’s sample setup with three modules and weekly availability](docs/setup.png)
 
 1. Enter a nickname, for example **Tini**. Pick one, two or all three modules. Leave completed modules unticked.
 2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
@@ -154,7 +154,7 @@ Practice Room drills and opening a recap do not award XP. Level thresholds scale
 
 ### Focus with Pip
 
-![Study Room timer and sound controls](docs/room.png)
+![Study Room with adjustable focus timer, four soundscapes and volume control](docs/room.png)
 
 Open **Study Room** for a 25-minute focus timer and 5-minute break. Press Start for each interval. Completed focus periods count towards today's minutes. Choose rain, fireplace, waves or coffee shop and press **Play sound**. Close the room to study while the sound continues. Use the toolbar above a workbook to pause or adjust the volume. Reloading the tab ends playback and resets an unfinished timer.
 
