@@ -50,7 +50,8 @@ function formulas(){
  }
  $('mod99').onchange=$('term99').oninput=draw;draw()
 }
-function pool(m){
+function pool(m,mock=false){
+ const attempted=new Set(get('history66',[]).map(t=>t.key))
  const rows=[]
  for(const mod of profile.modules){
  if(m>=0&&mod!==m)continue
@@ -68,7 +69,7 @@ function pool(m){
  }
  })
  }
- return rows
+ return rows.concat(examBank.rows.filter(x=>profile.modules.includes(x.m)&&(m<0||x.m===m)&&(mock||x.place!=='mock'||attempted.has(x.key))).map(x=>({...x})))
 }
 function setup(mock){
  const title=mock?'Timed mock exam':'Adaptive revision'
@@ -88,7 +89,7 @@ function setup(mock){
  }
  function selected(){
  const scope=$('scope99')?.value
- return pool(+$('mod99').value).filter(x=>mock?!x.key.endsWith('/recall'):scope?scope===x.week:profile.done[x.week])
+ return pool(+$('mod99').value,mock).filter(x=>mock?!x.key.endsWith('/recall'):scope?scope===x.week:profile.done[x.week])
  }
  function refresh(){
  const n=Math.min(selected().length,+$('count99').value)
@@ -108,13 +109,13 @@ function setup(mock){
  const days=today-dayNo(last?.day||wk.at(-1)?.day||iso(new Date()))
  const misses=wk.slice(-6).filter(h=>!h.ok).length
  const due=dayNo(profile.dates[x.m])-today
- x.priority=Math.random()+(mock?0:(last&&!last.ok?40:0)+misses*2+Math.min(days,10)+(due>=0&&due<=7?3:0)-(last?.ok&&days<3?10:0))
+ x.priority=Math.random()+(mock?(x.place==='mock'&&!last?3:last?-1:0):(last&&!last.ok?40:0)+misses*2+Math.min(days,10)+(due>=0&&due<=7?3:0)-(last?.ok&&days<3?10:0))
  x.reason=last&&!last.ok?'Retry a missed question':misses?'Recent mistakes in this week':days?'Spaced review':'Practise this week'
  }
  available.sort((a,b)=>b.priority-a.priority)
  const items=[]
  while(items.length<n){
- const idx=!mock?0:available.findIndex(x=>(!mock||!!x.opts.length===(items.length%3!==2))&&x.week!==items.at(-1)?.week)
+ const idx=!mock?0:available.findIndex(x=>!items.some(y=>x.family&&x.m===y.m&&x.family===y.family)&&(!mock||!!x.opts.length===(items.length%3!==2))&&x.week!==items.at(-1)?.week)
  const alt=available.findIndex(x=>!!x.opts.length===(items.length%3!==2))
  const [x]=available.splice(idx>=0?idx:mock&&alt>=0?alt:0,1)
  x.opts=[...x.opts]

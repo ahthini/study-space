@@ -123,7 +123,7 @@ function revisionUI(all,today,queue){
  <div class=xp55><strong>Daily XP goal · ${earned} / ${f.target} XP</strong> · ${pace} <p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
  ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></div>`)
  $('stats97').onclick=()=>growth.insights(profile.modules[0])
- $('exam97').onclick=()=>study97.exam()
+ $('exam97').onclick=()=>examBank.open()
  $('one53').onclick=()=>feed(1)
  $('tools99').onclick=()=>tools99()
  document.querySelectorAll('#dashboard .grid section').forEach((card,i)=>{

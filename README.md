@@ -110,11 +110,15 @@ For a first session, open a workbook in **Today’s agenda**, study one section 
 | Goal | Dashboard control |
 | --- | --- |
 | Spend five minutes reviewing | **Quick practice** → **Covered topics** limits questions to completed workbooks. If you haven’t completed one, choose a module instead. Use **Another question** to continue. |
-| Tackle harder questions | **Exam-style practice** gives you applied questions by module. |
+| Tackle harder questions | Open **Exam-style practice** and filter by module, week, covered topics, question type or difficulty. |
 | Practise under time pressure | **Revision tools → Timed mock exam**. Choose the module, minutes and question count. The mock submits when time runs out. Compare written answers with the suggested solutions. |
 | Decide what to revisit | **Revision insights** shows charts by module. Use **Revision tools → Adaptive revision** to practise weaker topics. |
 | Look up a formula | **Revision tools → Formula library**. Select your module and search by term or symbol. |
 | Refresh a whole module | **Exam day recap** on the module card collects weekly summaries and self-checks. |
+
+The new bank adds **400 exam-style questions** across FML (150), CV (150) and Ethics (100). Of these, 330 are available through regular practice, including the questions linked from workbook sections and weekly reviews. The other 70 first appear in timed mocks. Some questions revisit a scenario from a different angle.
+
+Use **Hint** if you get stuck. For written questions, compare your reasoning with the model answer and choose **Got it** or **Review again** to record your attempt.
 
 Some practice material is AI-generated. These questions are unofficial. Check disputed answers and exam rules against your course materials.
 

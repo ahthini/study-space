@@ -148,6 +148,7 @@ function initSpace(){
  $('notes64').onclick=()=>studyTools.notebook()
  studyTools.attach(doc,x)
  paper98.attach(doc,x)
+ examBank.attach(doc,x)
  if(x.bonus)return
  const check=()=>{
  if(current!==x||!$('reader').open)return
