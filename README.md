@@ -8,7 +8,7 @@ A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics.
 
 **Using portable mode?** Open the extracted folder and double-click **Start Study Space.command** on Mac or **Start Study Space.bat** on Windows. Keep the small terminal window open while you study.
 
-![Tini’s dashboard with today’s agenda, revision tools and module progress](docs/dashboard.png)
+![Dashboard with today’s agenda, revision tools and module progress](docs/agenda-preview.png)
 
 ## First time here?
 
@@ -79,9 +79,9 @@ For a one-off session, skip Setup and use the **Start Study Space** launcher ins
 
 A new student starts at Level 1 with 0 XP. Open **Guide library** for the subjects you select. The complete collection has 32 weekly guides, three calculation workbooks and two mock exam workbooks. Extra practice stays available even if you leave it off your timetable.
 
-![Tini’s sample setup with three modules and weekly availability](docs/setup.png)
+![Sample setup with three modules and weekly availability](docs/plan-preview.png)
 
-1. Enter a nickname, for example **Tini**. Pick one, two or all three modules. Leave completed modules unticked.
+1. Enter a nickname. Pick one, two or all three modules. Leave completed modules unticked.
 2. Check each exam date and time against your personal timetable. The starting dates are for January 2027.
 3. Enter up to two study start times per day. Clear both time boxes for a regular day off. Allow enough time for the full guide, including breaks. The planner checks for at least one hour between starts.
 4. Tick the practice option if you want maths and mock sessions in your calendar. Add any extra days off using year-month-day, separated by commas. For example, `2026-12-25, 2027-01-01`.
