@@ -57,8 +57,16 @@ Read the README and inspect the installation scripts first.
 - Preserve any existing progress and personal settings.
 - Do not modify the GitHub repository, push changes or upload personal files.
 
-I'm not particularly technical. Walk me through anything that needs
-my input, including sign-ins and permissions, one step at a time.
+Please also fully configure Ask Pip, the built-in AI tutor.
+
+- Install Ollama if it is not already installed.
+- Run Study Space Setup option 3.
+- Download the required qwen2.5:1.5b model.
+- Configure Ollama to start automatically with Study Space.
+- Check whether my computer supports the optional visual AI features and configure them if suitable.
+- Test Ask Pip with a sample question and confirm it responds correctly.
+
+Please handle as much of the setup automatically as possible, only asking me questions when necessary. Do not modify the original app's source code.
 ```
 
 ### What Setup does
