@@ -72,6 +72,7 @@ let filter44='all',mode='guided',queue=[],pos=0,correct=0,current,version=0,init
 function paint(html){
  version++
  room.innerHTML='<div class="bar44"><b style="flex:1">Practice Room</b><button id="home44">Topics</button><button id="exit44">Close</button></div>'+html
+ study97.calculator(room)
  q('#exit44').onclick=()=>room.close();q('#home44').onclick=home;room.scrollTop=0
 }
 function open44(filter){filter44=filter;home();room.showModal()}

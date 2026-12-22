@@ -5,6 +5,7 @@ function panel(title,content){
  const box=$('revision')
  box.ontouchstart=box.ontouchend=null
  box.innerHTML='<header><h2>'+esc(title)+'</h2><button data-close>Close</button></header>'+content
+ study97.calculator(box)
  if(!box.open)box.showModal()
  box.scrollTop=0
  return box
@@ -39,14 +40,27 @@ function streak(today){
 function feed(count=5,module=-1,only=null){
  const today=iso(new Date()),history=recalls()
  const eve=profile.modules.filter(m=>dayNo(profile.dates[m])-dayNo(today)===1)
- const cards=revisionData.cards.map(([q,a,b,why],id)=>{
-  const m=id<10?0:id<21?1:2,r=id-[0,10,21][m]
-  const old=history.filter(h=>h.id===id).at(-1)
+ const latest=new Map(history.map(h=>[h.id,h]))
+ const rotation='quickRotation/'+(only?'review':module)
+ const seen=new Set(get(rotation,[]))
+ const last=get('quickLast',-1)
+ // IDs 0–31 are the original weekly cards, also used by adaptive revision.
+ const cards=[]
+ revisionData.cards.concat(revisionData.quick).forEach(([q,a,b,why],id)=>{
+  const week=id<32?id:Math.floor((id-32)/19)
+  const m=week<10?0:week<21?1:2,r=week-[0,10,21][m]
+  if(!profile.modules.includes(m)||only&&!only.includes(week))return
+  if(module===-2?!profile.done[m+'-'+r]:module>=0&&module!==m)return
+  const old=latest.get(id)
   const age=old?dayNo(today)-dayNo(iso(new Date(old.at))):99
-  const score=(eve.includes(m)?200:profile.dates[m]<today?-200:0)+(age===0?-100:old&&!old.ok?30:age<3?-10:0)+
-   (scheduled.some(x=>x.date===today&&x.id===m+'-'+r)?8:0)+10/Math.max(1,dayNo(profile.dates[m])-dayNo(today))
-  return {m,r,q,a,b,why,id,score,age}
- }).filter(x=>(!only||only.includes(x.id))&&profile.modules.includes(x.m)&&(module===-2?!!profile.done[x.m+'-'+x.r]:module<0||module===x.m)).sort((a,b)=>b.score-a.score)
+  // Light weighting keeps today's topics in the mix without monopolising it.
+  const score=Math.random()+(eve.includes(m) ? 0.15:0)+(old&&!old.ok ? 0.1:0)+
+   (scheduled.some(x=>x.date===today&&x.id===m+'-'+r) ? 0.08:0)-(age===0 ? 0.25:0)
+  cards.push({m,r,q,a,b,why,id,score,age})
+ })
+ if(cards.length&&cards.every(c=>seen.has(c.id)))seen.clear()
+ cards.sort((a,b)=>Number(seen.has(a.id))-Number(seen.has(b.id))||
+  Number(a.id===last)-Number(b.id===last)||b.score-a.score)
  const menu=`<select id=subject53 aria-label="Recall subject"><option value="-1">All my modules</option><option value="-2">Covered topics</option>${profile.modules.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('')}</select>`
  if(!cards.length){
   panel('Revision feed',menu+'<p>Complete a workbook to practise its topics here, or choose another filter.</p>')
@@ -57,6 +71,10 @@ function feed(count=5,module=-1,only=null){
  let limit=Math.min(count,cards.length)
  function draw(i){
   const c=cards[i],opts=Math.random()<.5?[c.a,c.b]:[c.b,c.a]
+  if(seen.has(c.id))seen.clear()
+  seen.add(c.id)
+  ls[rotation]=JSON.stringify([...seen])
+  ls.quickLast=String(c.id)
   const box=panel('Revision feed · '+(i+1)+' / '+limit,`${menu}
   <article><em>${names[c.m]} · ${weekName(c.m,c.r)}</em><h3>${esc(c.q)}</h3>
   ${opts.map((s,j)=>'<button class=choice53 data-choice="'+j+'">'+esc(s)+'</button>').join('')}

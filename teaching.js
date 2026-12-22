@@ -75,9 +75,96 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
    field.value=memories[stage]||''
    field.oninput=()=>memories[stage]=field.value
    button('Compare with the model answer',e=>{
-    e.target.remove();add('h4','Model answer');add('p',answer)
+    e.target.remove();add('h4','Model answer');pipHelp.matrices(add('p',answer))
     add('small','Self-check · Did you use a detail from the question to justify your conclusion?')
    })
+  }
+  if(id===1&&x.m===0&&section?.id==='section-7'){
+   const A=[[[0,2,-1],[-2,1,1]],[[2,-1,3],[0,4,-2]],[[1,3],[-2,4]],[[2,-1,0],[3,2,1]]][stage]
+   const B=[[[2],[1],[-1]],[[3],[2],[-1]],[[2,1],[0,-1]],[[1,2],[3,-1],[2,0]]][stage]
+   const matrix=M=>String.raw`\begin{bmatrix}${M.map(row=>row.join('&')).join('\\\\')}\end{bmatrix}`
+   function eq(src){const node=add('div','');node.style.overflowX='auto';katex.render(src,node,{output:'mathml',displayMode:true})}
+   add('h3','Find '+(stage<2?'Ax':'AB'))
+   eq(matrix(A)+'\\times'+matrix(B))
+   add('p','Match each row on the left with each column on the right. Multiply corresponding entries and add. Enter the result one row at a time.')
+   const steps=[],result=A.map((row,i)=>B[0].map((_,j)=>{
+    const products=row.map((v,k)=>v*B[k][j]),ans=products.reduce((a,b)=>a+b,0)
+    const right=stage<2?'x':'column '+(j+1)+' of B'
+    const fmt=v=>v<0?'(−'+Math.abs(v)+')':String(v)
+    steps.push('Output row '+(i+1)+', column '+(j+1)+' · Read across row '+(i+1)+' of A. Start at the top of '+right+'.')
+    row.forEach((v,k)=>steps.push('Pair '+(k+1)+' · Take '+v+' from column '+(k+1)+' of this row and '+B[k][j]+' from position '+(k+1)+' down '+right+'. '+fmt(v)+' × '+fmt(B[k][j])+' = '+products[k]))
+    steps.push('Add the products for this entry → '+products.map(fmt).join(' + ')+' = '+ans)
+    return ans
+   }))
+   if(!stage){steps.forEach(t=>add('p',t));eq(matrix(result))}
+   else{
+    const grid=add('div','');grid.style.cssText='display:grid;gap:6px;grid-template-columns:repeat('+B[0].length+',minmax(0,1fr));max-width:260px'
+    const fields=result.flat().map((v,i)=>{
+     const el=document.createElement('input');el.placeholder='Row '+(Math.floor(i/B[0].length)+1)+' · Col '+(i%B[0].length+1);el.setAttribute('aria-label',el.placeholder);grid.append(el);return el
+    })
+    const feedback=add('p','')
+    button('Check matrix',()=>{const i=fields.findIndex((f,k)=>!f.value.trim()||Number(f.value.replace(/−/g,'-'))!==result.flat()[k]);feedback.textContent=i<0?'Correct. Each entry matches its row and column.':'Check '+fields[i].placeholder})
+    button(stage===1?'Reveal next step':'Show working',e=>{
+     do{add('p',steps.shift())}while(stage!==1&&steps.length)
+     if(!steps.length){eq(matrix(result));e.target.remove()}else body.append(e.target)
+    })
+   }
+   if(stage<3)button('Next · '+stages[stage+1],()=>draw(stage+1))
+   return
+  }
+  const matches=[/accuracy|test (set|error)|judge/,/euclidean|distances/,/least squares|complete numerical/,/logistic/,/svm decision/,/weighted impurity|regression tree/,/gradient descent|stochastic gradient/,/batches|dataset and data/,/recall|precision|confusion/,/k-means/,/points, vectors|coordinates/,/filtering/,/nearest neigh/,/precision|measuring/,/shape descriptors|scaling/,/kalman|constant velocity/,/output size|output shape/,/ransac/,/evaluating seg/,/stereo/,/disparity|stereo/,null,/disparit|equal opportunity/]
+  matches[29]=/fraud/;matches[30]=/speed.?up/;matches[31]=/rates/
+  const relevant=!x.bonus&&matches[id]?.test(localTitle?.toLowerCase())
+  if(section&&localTitle&&!(relevant&&stage<3)){
+   const clean=n=>n?.textContent.replace(/\s+/g,' ').trim()
+   const examples=[...section.querySelectorAll('details')].filter(d=>!d.closest('.quiz-item,.mcqitem,.challenge,.question,.q,.recall64')&&d.querySelector('summary')&&d.textContent.length<1800)
+   const pairsHere=examples.map(d=>{
+    const summary=clean(d.querySelector('summary'))
+    const task=summary.replace(/^(?:Check yourself|Practice|Question|Extra check)\s*[:·]\s*/i,'')
+    return [task,clean(d).slice(summary.length).trim()]
+   }).filter(([q,a])=>q.length>16&&q.includes('?')&&a.length>20)
+   const ideas=prose.map(clean).filter(t=>!t.endsWith('?'))
+   const fact=ideas[0]||pairsHere[0]?.[1]||clean(section.querySelector('p,.formula,.bridge68,.whyResult,.whyLine,li,td,details'))||clean(section.querySelector('h3+div,h2+div:not(.rail64)'))
+   if(fact){
+    add('h3',localTitle)
+    const pair=pairsHere[stage===2?1:0]||pairsHere[0]
+    if(stage===0){
+     add('p',fact)
+     if(pair&&pair[1]!==fact){add('h4',pair[0]);add('p',pair[1])}
+     else if(ideas[1])add('p',ideas[1])
+    }else if(stage===1){
+     const clue=term&&fact.includes(term)?term:fact.match(/\b[A-Za-z]{6,}\b/g)?.sort((a,b)=>b.length-a.length)[0]
+     if(pair){
+      add('h4',pair[0])
+      const steps=pair[1].split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
+      button(steps.length>1?'Reveal next step':'Reveal reasoning',e=>{
+       const line=add('p',steps.shift());pipHelp.matrices(line)
+       if(!steps.length)e.target.remove();else body.append(e.target)
+      })
+     }else if(clue){
+      add('p',fact.split(clue).join('_____'))
+      const field=add('input','');field.placeholder='Missing term'
+      const result=add('p','')
+      button('Check',()=>{result.textContent=field.value.trim().toLowerCase()===clue.toLowerCase()?'Correct':'Expected term · '+clue})
+     }else written('Explain the rule in this section.',fact)
+    }else if(stage===2&&pair&&pairsHere.length>1)written(...pair)
+    else if(stage===2)written('Explain the main idea without looking back. What detail matters when applying it?',ideas[1]||fact)
+    else{
+     const application=[...section.querySelectorAll('button.learn65')].find(b=>b.textContent.startsWith('Exam application'))
+     if(application&&application.textContent.startsWith('Exam application'))button('Open section exam questions',()=>application.click())
+     else written('Explain this topic to a classmate. Use the key rule and support it with a relevant detail.',[fact,ideas[1]].filter(Boolean).join(' '))
+    }
+    if(stage<3)button('Next · '+stages[stage+1],()=>draw(stage+1)).className='primary'
+    button('Switch to full week practice',()=>open(x,null,id))
+    pipHelp.matrices(body);box.scrollTop=0;return
+   }
+  }
+  if(section&&!relevant){
+   add('h3',localTitle)
+   const source=section.cloneNode(true)
+   source.querySelectorAll('script,style,button,nav,.rail64,.recall64,select').forEach(el=>el.remove())
+   written('Reconstruct the method from memory. Which step determines the result?',source.textContent.trim().slice(0,650))
+   button('Switch to full week practice',()=>open(x,null,id));return
   }
   const example=window.practice65.numeric(id,stage===2?5:stage===1?2:0)
   if(sentence&&stage===0&&localTitle&&!/start here|weekly review|practice exam/i.test(localTitle)){
@@ -93,7 +180,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
     feedback.textContent=field.value.trim().toLowerCase()===term.toLowerCase()?'Correct · '+term:'The wording in your guide is “'+term+'”. Check how it fits the sentence above.'
    })
   }
-  if(stage===0){
+  if(stage===0&&!section){
    add('h3','This week · '+title);add('p',s[1])
    add('h4','Spot the clue')
    const path=add('div','');path.className='path65'
@@ -129,7 +216,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
    }
    link()
   }
-  if(stage===1){
+  if(stage===1&&!section){
    add('h4','Choose the method · '+title);add('h3',b)
    const feedback=add('p','Which answer fits?')
    for(const option of (id%2?[left,right]:[right,left]))button(option,()=>{
@@ -200,7 +287,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
    const rubric=add('details','')
    rubric.innerHTML='<summary>Mark your response</summary>'+points.map((t,i)=>'<p><b>1 mark</b> · '+esc(t)+'</p>').join('')+'<small>For a longer answer, explain a limitation and how it changes your recommendation. These marks are illustrative.</small>'
   }
-  if(stage===0){
+  if(stage===0&&!section){
    if(!example){add('h4','Worked case');add('b',s[4]);add('p',s[5])}
    add('h4','Remember');add('p',s[2])
   }

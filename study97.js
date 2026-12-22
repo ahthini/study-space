@@ -151,8 +151,23 @@ $('reader').addEventListener('close',()=>dock.remove())
 for(const b of document.querySelectorAll('.calc97'))b.onclick=()=>{
  const host=b.closest('#reader')||document.body
  if(dock.parentNode===host)return hideCalc()
- trigger=b;host.append(dock);input.focus({preventScroll:true})
+ dock.removeAttribute("popover");trigger=b;host.append(dock);input.focus({preventScroll:true})
 }
+function calculator(box){
+ const b=document.createElement('button')
+ b.textContent='Calculator';b.id=box.id==='lab44'?'calcLab':'calcPractice'
+ box.querySelector('header [data-close],#exit44').before(b)
+ b.onclick=()=>{
+  if(dock.parentNode===box)return hideCalc()
+  // Put the keypad above the scrolling dialog so its edges cannot clip it.
+  trigger=b
+  if(dock.showPopover)dock.setAttribute('popover','manual')
+  box.append(dock)
+  dock.showPopover?.()
+  input.focus({preventScroll:true})
+ }
+}
+for(const box of [$('revision'),$('lab44')])box.addEventListener('close',()=>{if(dock.parentNode===box)dock.remove()})
 function bind(d){
  d.addEventListener('keydown',e=>{
  if(!(e.ctrlKey||e.metaKey)||e.key.toLowerCase()!=='f')return
@@ -196,5 +211,5 @@ function bind(d){
 bind(document)
 $('book').addEventListener('load',()=>{if($('book').contentDocument)bind($('book').contentDocument)})
 $('ask').insertAdjacentHTML('afterbegin',pet(0,1))
-return {exam,summary,calculate,bank}
+return {exam,summary,calculate,bank,calculator}
 })()

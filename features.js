@@ -275,7 +275,16 @@ function initSpace(){
  pipBusy(true)
  try{
  const question=$('question').value||'Explain this image step by step.',image=await imageForPip($('vision').files[0])
- if(!image&&pipHelp.pixel.test(ref87)&&question.startsWith('Show a different worked example.')){
+ const context106=ref87+' '+question
+ if(!image&&/cosine distance/i.test(context106)&&/cosine similarity/i.test(context106)&&/euclidean/i.test(context106)&&/table|compar|difference between/i.test(question)&&!/[0-9]/.test(question)){
+  pipHelp.render($('reply'),String.raw`For x = (1, 0) and y = (1, 1)
+| Measure | Formula | Result |
+| --- | --- | --- |
+| Euclidean distance | $\sqrt{\sum_i(x_i-y_i)^2}$ | $\sqrt{0^2+1^2}=1$ |
+| Cosine similarity | $s=\frac{x\cdot y}{\lVert x\rVert\lVert y\rVert}$ | $1/\sqrt{2}\approx0.707$ |
+| Cosine distance | $1-s$ | $1-1/\sqrt{2}\approx0.293$ |
+Euclidean distance measures the straight-line gap. Cosine similarity compares direction. The usual cosine distance subtracts that similarity from 1. Both cosine measures require nonzero vectors.`)
+ }else if(!image&&pipHelp.pixel.test(ref87)&&question.startsWith('Show a different worked example.')){
   pipHelp.pixels($('reply'))
  }else{
  const result=await api('/ask',{context:contextFor(topic87)+'\n'+ref87,question:question+'\nUse short numbered steps. For matrices use LaTeX bmatrix. Check row and column indices. Do not repeat the question.',image})

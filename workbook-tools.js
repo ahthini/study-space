@@ -179,12 +179,13 @@ const studyTools=(()=>{
    const end=tick?.closest('.mastery')||tick?.closest('label')||tick
    if(end)end.before(recall);else section.append(recall)
    action.onclick=()=>{
-    const targets=[...section.querySelectorAll('[data-solution]')]
-    const ref=targets[Number(action.dataset.turn||0)%targets.length]||section.querySelector('.bridge68 div,.learnStep p,p:not(:empty)')||heading
+    const targets=[...section.querySelectorAll('[data-solution]')].filter(n=>!n.closest('.mcqitem,.question,.quiz-item,.q,.challenge'))
+    const ref=targets[Number(action.dataset.turn||0)%targets.length]||[...section.querySelectorAll('p,.formula,.bridge68')].find(n=>!n.closest('details,.quiz-item,.mcqitem,.question,.q,.challenge,.attempt,.feedback')&&clean(n).length>40&&!clean(n).endsWith('?'))||heading
     action.dataset.turn=Number(action.dataset.turn||0)+1
-    const q=ref,challenge=ref.dataset.cue||'What is a key point from this section?'
-    const box=panel('From memory','<em>'+esc(clean(heading))+'</em><h3>'+esc(challenge)+'</h3><details><summary>Reveal answer</summary><p>'+esc(ref.dataset.solution||clean(ref))+'</p></details><button id=compare64>View lesson</button>')
-    $('compare64').onclick=()=>{box.close();ref.scrollIntoView({block:'center'});ref.classList.add('found64');setTimeout(()=>ref.classList.remove('found64'),2200)}
+    const q=ref, matrix=x.id==='0-1'&&section.id==='section-7'
+    const challenge=matrix?'A has 2 rows and 3 columns. A friend proposes multiplying A by a 2-entry column vector. Why does that fail, and what would fix it?':ref.dataset.cue||'Explain '+clean(heading).replace(/^\d+\.\s*/, '')+' in your own words. Give one key idea and explain why it matters.'
+    const box=panel('From memory','<em>'+esc(clean(heading))+'</em><h3>'+esc(challenge)+'</h3><details><summary>Reveal answer</summary><p>'+esc(matrix?'Each row needs three matching entries. Use a 3 × 1 column vector. The result is 2 × 1, one dot product per row.':ref.dataset.solution||clean(ref))+'</p></details><button id=compare64>View lesson</button>')
+    pipHelp.matrices(box);$('compare64').onclick=()=>{box.close();ref.scrollIntoView({block:'center'});ref.classList.add('found64');setTimeout(()=>ref.classList.remove('found64'),2200)}
     const retry=document.createElement('button')
     retry.textContent='Save for review'
     retry.onclick=()=>{put('mistake/'+x.url+'/recall/'+section.id,{url:x.url,section:section.id,text:clean(q||heading),anchor:clean(q).slice(0,70)});retry.textContent='Saved ✓';reconcile()}

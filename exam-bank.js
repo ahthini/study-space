@@ -113,11 +113,11 @@ maths.forEach((group,m)=>group.forEach(([stem,input,output,rule,fn,n],i)=>{
  const x=n+2
  put('A report gives '+output+' = '+value(x)+' (rounded if needed). Which value of '+input+' produced it?',String(x),method+show(x)+' Substitute each candidate without rounding early.',[x,x+1,x-2,x+3].map(String),'Challenge')
  const u=n+1,v=n+5
- put('The '+input+' changes from '+u+' to '+v+'. Compute the signed change in '+output+' (new minus old). For percentages give percentage points. Round only the final result to 4 decimal places if needed.',fmt(fn(v)-fn(u)),method+show(u)+' '+show(v)+' Subtract the first unrounded result from the second.',[],'Challenge')
+ put('The '+input+' changes from '+u+' to '+v+'. Compute the signed change in '+output+' (new minus old). '+(output.includes('%')?'Give the change in percentage points. ':'')+'Round only the final result to 4 decimal places if needed.',fmt(fn(v)-fn(u))+(output.includes('%')?' percentage points':''),method+show(u)+' '+show(v)+' Subtract the first unrounded result from the second.',[],'Challenge')
  const z=n+3
  put(given(z)+'a technician reports '+output+' = '+value(z+1)+'. Recompute it, then infer the input the technician used assuming the formula was correct. Treat displayed results as rounded.', 'The claim is incorrect. Expected '+value(z)+'. The reported value corresponds to '+(z+1)+'.',method+show(z)+' '+show(z+1),[],'Challenge')
  const lo=n+2,hi=n+6
- put('Two runs use '+input+' of '+lo+' and '+hi+'. Which gives the larger '+output+', and by how much? Use percentage points for percentages. Round the difference to 4 decimal places if needed.',(fn(lo)>fn(hi)?lo:hi)+' gives the larger result by '+fmt(Math.abs(fn(lo)-fn(hi)))+'.',method+show(lo)+' '+show(hi)+' Take the absolute difference before rounding.',[],'Challenge')
+ put('Two runs use '+input+' of '+lo+' and '+hi+'. Which gives the larger '+output+', and by how much? '+(output.includes('%')?'Give the difference in percentage points. ':'')+'Round the difference to 4 decimal places if needed.',(fn(lo)>fn(hi)?lo:hi)+' gives the larger result by '+fmt(Math.abs(fn(lo)-fn(hi)))+(output.includes('%')?' percentage points.':'.'),method+show(lo)+' '+show(hi)+' Take the absolute difference before rounding.',[],'Challenge')
 }))
 cases.forEach((group,m)=>group.forEach((line,i)=>{
  const r=m<2?i:i<22?Math.floor(i/2):[1,3,8][i-22]
@@ -201,7 +201,7 @@ function open(m=-1,fixed=null,label='Exam-style practice'){
  }
  function draw(){
  const host=$('item106'),x=set[i]
- $('prev106').disabled=!i;$('next106').disabled=i>=set.length-1
+ $('prev106').disabled=!i;$('next106').textContent=i>=set.length-1?'Finish':'Next question →'
  if(!x){host.textContent='No questions match. Try another week or clear a filter.';return}
  const h=get('history66',[]).filter(e=>e.key===x.key)
  host.innerHTML='<small>'+names[x.m]+' · '+weekName(x.m,x.r)+' · '+x.difficulty+' · '+(i+1)+' / '+set.length+'</small><h3>'+esc(x.q)+'</h3><div id=attempt106></div><details><summary>Hint</summary><p>'+esc(x.family[0]==='n'?'Start with '+x.why.split('. ')[0].slice(4):'Identify who is affected, the mechanism and what evidence would change your conclusion.')+'</p></details><div id=answer106></div><small>'+h.length+' previous attempts · '+h.filter(e=>!e.ok).length+' missed · '+h.filter(e=>e.help).length+' assisted · No XP</small>'
@@ -238,7 +238,7 @@ function open(m=-1,fixed=null,label='Exam-style practice'){
  }
  box.scrollTop=0
  }
- $('prev106').onclick=()=>{i--;draw()};$('next106').onclick=()=>{i++;draw()}
+ $('prev106').onclick=()=>{i--;draw()};$('next106').onclick=()=>{if(i>=set.length-1)return box.close();i++;draw()}
  mod.onchange=reset;reset()
 }
 function attach(doc,x){

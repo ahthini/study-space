@@ -536,3 +536,18 @@ body>#math97{position:fixed;right:10px;top:10px;max-height:96dvh;width:min(318px
  #math97 #expr97{position:sticky;top:32px;margin-top:0}
  #math97 #value97{position:sticky;top:76px;background:var(--panel)}
 }
+
+#revision header h2{flex:1;margin:0}
+:is(#revision,#lab44):has(>#math97){width:min(720px,calc(100vw - 350px));margin-right:max(338px,calc((100vw - 400px)/2))}
+:is(#revision,#lab44)>#math97{position:fixed;inset:auto;margin:0;color:inherit;right:max(8px,calc((100vw - 1056px)/2));top:4dvh;width:318px;max-height:92dvh;border-radius:16px;z-index:5}
+#revision #math97 input{margin:0}
+.pipTable{overflow:auto;margin:12px 0}
+.pipTable table{border-collapse:collapse;width:100%;font-size:.92em}
+.pipTable :is(th,td){padding:7px 10px;text-align:left;border:1px solid #9096ae66;min-width:7em;vertical-align:middle}
+.pipTable th{background:var(--soft);color:var(--accent)}
+@media(max-width:800px){
+ :is(#revision,#lab44):has(>#math97){width:96vw;margin:1dvh auto;max-height:49dvh}
+ :is(#revision,#lab44)>#math97{top:51dvh;max-height:48dvh;width:min(96vw,420px);right:0;left:0;margin:0 auto}
+ #revision header{gap:5px}
+ #revision header h2{font-size:15px}
+}
