@@ -31,6 +31,96 @@ const studyBackup=(()=>{
  // Storage records used by the dashboard, quizzes and embedded workbooks.
  // Unknown legacy keys remain round-trippable; known families must be safe to consume.
  const localOnly=k=>k==='@focus2/timer-local'
+ const immutable=k=>/^(?:@mastery2\/(?:event|award)\/|@focus2\/session\/)/.test(k)
+ const immutablePresent='@immutable-present-v1'
+ function sameRecord(a,b){
+  const order=v=>Array.isArray(v)?v.map(order):object(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,order(v[k])])):v
+  try{return JSON.stringify(order(typeof a==='string'?JSON.parse(a):a))===JSON.stringify(order(typeof b==='string'?JSON.parse(b):b))}catch{return false}
+ }
+ function compactBaseline(input){
+  const result=Object.create(null)
+  for(const [k,v] of Object.entries(input)){
+   if(localOnly(k)||k===syncMarker)continue
+   result[k]=immutable(k)?immutablePresent:v
+  }
+  // Remove duplicate event payloads from the old baseline only where the
+  // corresponding immutable key was already known to the server.
+  if(typeof input.history66==='string')try{
+   const rows=JSON.parse(input.history66)
+   if(Array.isArray(rows))result.history66=JSON.stringify(rows.filter(h=>{
+    const id=h?.eventId,key='@mastery2/event/'+id
+    return !id||!Object.hasOwn(input,key)||!sameRecord(input[key],h)
+   }))
+  }catch{}
+  return result
+ }
+ function legacyUnion(a,b){
+  // Preserve repeats in genuinely old history; exact ID-less rows can occur
+  // several times in a day. Merge multiplicities without inventing new attempts.
+  const signature=v=>JSON.stringify(Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])))
+  const seen=new Map(),have=new Map(),out=a.slice()
+  for(const v of a){const k=signature(v);have.set(k,(have.get(k)||0)+1)}
+  for(const v of b){const k=signature(v),n=(seen.get(k)||0)+1;seen.set(k,n);if(n>(have.get(k)||0))out.push(v)}
+  return out
+ }
+ function canonicalizeValues(values){
+  if(!Object.hasOwn(values,'history66'))return values
+  try{
+   validateRecord('history66',values.history66)
+   const rows=JSON.parse(values.history66),keep=[]
+   for(const h of rows){
+    if(!h.eventId){keep.push(h);continue}
+    const k='@mastery2/event/'+h.eventId,raw=JSON.stringify(h)
+    if(Object.hasOwn(values,k)){if(!sameRecord(values[k],h))keep.push(h);continue}
+    try{validateRecord(k,raw);values[k]=raw}catch{keep.push(h)}
+   }
+   values.history66=JSON.stringify(keep)
+  }catch{}
+  return values
+ }
+ function migrateProgress(){
+  // Compact the huge old baseline before adding any event keys. Every change is
+  // monotonic (shrink duplicates or add a durable copy). Interruption is safe:
+  // history is removed only after matching canonical event storage exists.
+  try{
+   const raw=localStorage.getItem(syncMarker)
+   if(raw){validateBaseline(raw);const packed=JSON.stringify(compactBaseline(JSON.parse(raw)));if(raw!==packed)localStorage.setItem(syncMarker,packed)}
+   const original=localStorage.getItem('history66')
+   if(!original)return
+   validateRecord('history66',original)
+   let rows=JSON.parse(original)
+   const unique=h=>!h.eventId||!sameRecord(localStorage.getItem('@mastery2/event/'+h.eventId),h)
+   let kept=rows.filter(unique)
+   if(kept.length!==rows.length){localStorage.setItem('history66',JSON.stringify(kept));rows=kept}
+   // Legacy modern entries can exist without an immutable copy. Add at most
+   // 64 before shrinking history again to avoid an unnecessary quota spike.
+   const missing=rows.filter(h=>h.eventId&&localStorage.getItem('@mastery2/event/'+h.eventId)===null)
+   for(let i=0;i<missing.length;i+=64){
+    for(const h of missing.slice(i,i+64)){
+     if(!h.eventId)continue
+     const k='@mastery2/event/'+h.eventId
+     if(localStorage.getItem(k)!==null)continue
+     const raw=JSON.stringify(h)
+     try{validateRecord(k,raw);localStorage.setItem(k,raw)}catch(err){if(isQuota(err)){storageWarning(true);break}}
+    }
+    kept=JSON.parse(localStorage.getItem('history66')).filter(unique)
+    const current=localStorage.getItem('history66')
+    const next=JSON.stringify(kept)
+    if(next!==current)localStorage.setItem('history66',next)
+   }
+  }catch(err){if(isQuota(err))storageWarning(true)}
+ }
+ function isQuota(err){return err?.name==='QuotaExceededError'||err?.code===22||/quota|storage is full/i.test(err?.message||'')}
+ function storageWarning(full=false){
+  // Local backup is independent of the Mac and requires no model/API.
+  if(typeof document==='undefined')return
+  let n=0
+  if(!full){try{for(const k of Object.keys(localStorage))n+=k.length+localStorage.getItem(k).length}catch{return}if(n<3500000)return}
+  let panel=document.getElementById('storageRecoveryWarning')
+  if(!panel){panel=document.createElement('section');panel.id='storageRecoveryWarning';panel.setAttribute('role','alert');panel.style.cssText='margin:12px auto;padding:12px;border:2px solid #bf8032;border-radius:10px;max-width:850px';const msg=document.createElement('p'),btn=document.createElement('button');btn.type='button';btn.textContent='Export progress backup';btn.onclick=()=>download(rawBackup(),'study-space-progress-recovery.json');panel.append(msg,btn);(document.getElementById('status')?.parentElement||document.body).append(panel)}
+  panel.firstElementChild.textContent=full?'Device storage is full or a progress write could not finish. Previously saved progress is retained. Export a backup now and reconnect to the Mac before another attempt.':'This device is getting close to its browser storage limit. Export a progress backup before intensive revision.'
+ }
+
  const text=v=>typeof v==='string'
  const bool=v=>typeof v==='boolean'
  const number=v=>typeof v==='number'&&Number.isFinite(v)
@@ -43,7 +133,7 @@ const studyBackup=(()=>{
  const permutation=(v,limit)=>integers(v,limit)&&v.length===limit&&new Set(v).size===limit
  const cvCases=[11,7,8,9,9,11,16,14,14,13,14],ethCases=[0,14,16,16,18,15,15,15,16,16]
  const fmlTopics=[0,10,12,14,15,14,16,16,20,29,31],fmlReviews=[0,3,4,4,4,3,4,3,4,5,4]
- const event=(v,modern=false)=>object(v)&&[0,1,2].includes(v.m)&&count(v.r)&&text(v.key)&&bool(v.ok)&&bool(v.help)&&text(v.type)&&date(v.day)&&optional(v.at,count)&&optional(v.eventId,text)&&optional(v.canonical,text)&&optional(v.family,text)&&(!modern||text(v.eventId)&&number(v.at))&&['v2','verified','attempted','selfMarked'].every(k=>optional(v[k],bool))&&['difficulty','source','mode','evidenceStem'].every(k=>optional(v[k],text))&&optional(v.earned,count)&&optional(v.seconds,number)
+ const event=(v,modern=false)=>object(v)&&[0,1,2].includes(v.m)&&count(v.r)&&text(v.key)&&bool(v.ok)&&bool(v.help)&&text(v.type)&&date(v.day)&&optional(v.at,count)&&optional(v.eventId,text)&&optional(v.canonical,text)&&optional(v.family,text)&&(!modern||text(v.eventId)&&number(v.at))&&['v2','verified','attempted','selfMarked'].every(k=>optional(v[k],bool))&&['difficulty','source','mode','evidenceStem'].every(k=>optional(v[k],text))&&optional(v.earned,count)&&optional(v.seconds,number)&&optional(v.objectiveId,x=>text(x)&&x.length<=200)&&optional(v.objectiveLabel,x=>text(x)&&x.length<=300)
  function validCV(v,k){
   if(!object(v))return false
   const name=k.slice('cv-study-3:'.length),m=name.match(/^([0-9]+)-([0-9]+)(?:-|$)/)
@@ -86,15 +176,15 @@ const studyBackup=(()=>{
   else if(k.startsWith('@mastery2/event/'))check=v=>event(v,true)&&v.eventId===k.slice('@mastery2/event/'.length)
   else if(k.startsWith('@mastery2/award/'))check=v=>object(v)&&count(v.xp)&&text(v.kind)&&date(v.day)
   else if(k==='@mastery2/legacy')check=v=>object(v)&&v.version===2&&count(v.earned)&&strings(v.completed)&&count(v.at)
-  else if(k.startsWith('@mastery2/mock/'))check=v=>object(v)&&date(v.day)&&number(v.minutes)&&v.minutes>0&&text(v.modules)&&['attempted','total','objectiveCorrect','objectiveTotal','writtenPoints','writtenTotal'].every(x=>count(v[x]))&&optional(v.configuredMinutes,number)&&optional(v.elapsedSeconds,count)&&v.attempted<=v.total&&v.objectiveCorrect<=v.objectiveTotal&&v.writtenPoints<=v.writtenTotal
+  else if(k.startsWith('@mastery2/mock/'))check=v=>object(v)&&date(v.day)&&number(v.minutes)&&v.minutes>0&&text(v.modules)&&['attempted','total','objectiveCorrect','objectiveTotal','writtenPoints','writtenTotal'].every(x=>count(v[x]))&&optional(v.configuredMinutes,number)&&optional(v.elapsedSeconds,count)&&optional(v.reviewedAt,count)&&v.attempted<=v.total&&v.objectiveCorrect<=v.objectiveTotal&&v.writtenPoints<=v.writtenTotal&&['objectiveAvailable','writtenAvailable','blank'].every(x=>optional(v[x],count))&&optional(v.weaknesses,a=>Array.isArray(a)&&a.every(w=>object(w)&&[0,1,2].includes(w.m)&&count(w.r)&&count(w.lost)&&count(w.available)&&w.lost<=w.available))
   else if(k.startsWith('@mastery2/issue/'))check=v=>object(v)&&text(v.issue)&&date(v.day)
-  else if(k.startsWith('@result'))check=v=>object(v)&&['done','total','right','attempts'].every(x=>optional(v[x],count))
+  else if(k.startsWith('@result'))check=v=>object(v)&&['done','total','right','attempts','firstRight','firstAttempts','assisted','legacyUnknown','legacyKnown'].every(x=>optional(v[x],count))
   else if(k.startsWith('@lab44/'))check=v=>object(v)&&optional(v.stage,x=>count(x)&&x<=4)&&['n','tries','last','due','marks'].every(x=>optional(v[x],number))&&optional(v.miss,bool)
   else if(k.startsWith('@bite/')||k.startsWith('recall53/'))check=v=>object(v)&&count(v.id)&&count(v.at)&&bool(v.ok)&&optional(v.day,count)
   else if(k.startsWith('quickRotation/'))check=v=>integers(v,640)
   else if(k==='quickLast')check=v=>Number.isInteger(v)&&v>=-1&&v<640
   else if(k==='study.sound36')check=v=>object(v)&&optional(v.scene,text)&&optional(v.level,number)
-  else if(k.startsWith('study64/dictionary-v1/'))check=v=>object(v)&&optional(v.stats,x=>map(x,s=>object(s)&&bool(s.right)&&count(s.attempts)))&&optional(v.queue,strings)&&optional(v.options,strings)&&optional(v.i,count)&&optional(v.mode,x=>['term','definition'].includes(x))&&optional(v.pick,text)
+  else if(k.startsWith('study64/dictionary-v1/'))check=v=>object(v)&&optional(v.stats,x=>map(x,s=>object(s)&&bool(s.right)&&count(s.attempts)))&&optional(v.directional,x=>map(x,(terms,d)=>['term','definition'].includes(d)&&map(terms,s=>object(s)&&bool(s.right)&&count(s.attempts)&&count(s.at))))&&optional(v.queue,strings)&&optional(v.options,strings)&&optional(v.i,count)&&optional(v.mode,x=>['term','definition'].includes(x))&&optional(v.pick,text)
   else if(k.startsWith('study64/bookmark/')||k.startsWith('study64/mistake/'))check=v=>object(v)&&text(v.text)&&text(v.url)&&optional(v.section,text)&&optional(v.anchor,text)&&count(v.at)
   else if(k.startsWith('learn-v1-'))check=v=>Array.isArray(v)&&v.every(bool)
   else if(k.startsWith('fml-guide-v1-week-')||k.startsWith('cv-revision-v1-week-'))check=v=>map(v,x=>bool(x)||text(x))
@@ -162,11 +252,23 @@ const studyBackup=(()=>{
  }
  function replaceBrowser(values){
   values=validateValues(values).values // Never mutate browser storage until every record is checked.
+  migrateProgress()
   const old={...localStorage}
+  for(const [k,v] of Object.entries(old))if(immutable(k)||k==='@mastery2/legacy'){
+   try{validateRecord(k,v);values[k]=v}catch{}
+  }
+  try{
+   const prior=JSON.parse(old.history66||'[]'),incoming=JSON.parse(values.history66||'[]')
+   validateRecord('history66',JSON.stringify(prior))
+   values.history66=JSON.stringify(legacyUnion(prior,incoming).filter(h=>!h.eventId||!sameRecord(values['@mastery2/event/'+h.eventId],h)))
+  }catch{}
+  canonicalizeValues(values)
+  validateValues(values)
   snapshotBefore()
   try{
-   localStorage.clear();if(old[syncMarker]){try{validateBaseline(old[syncMarker]);localStorage.setItem(syncMarker,old[syncMarker])}catch{}};for(const [k,v] of Object.entries(old))if(localOnly(k))localStorage.setItem(k,v)
+   localStorage.clear();if(old[syncMarker]){try{validateBaseline(old[syncMarker]);localStorage.setItem(syncMarker,JSON.stringify(compactBaseline(JSON.parse(old[syncMarker]))))}catch{}};for(const [k,v] of Object.entries(old))if(localOnly(k))localStorage.setItem(k,v)
    for(const [k,v] of Object.entries(values))localStorage.setItem(k,v)
+   migrateProgress()
   }catch(err){
    localStorage.clear()
    for(const [k,v] of Object.entries(old))localStorage.setItem(k,v)
@@ -218,7 +320,7 @@ const studyBackup=(()=>{
    const b=validateBundle(raw)
    const missing=b.missing.length
    const warning=missing?' '+missing+' PDF reference(s) are not in this file; they may need re-importing on another computer.':''
-   if(!confirm('Restore this validated Study Space backup? This replaces the browser’s progress and syncs it with your computer.'+warning+' A recovery copy of the current browser data will be retained where storage permits.'))return
+   if(!confirm('Restore this validated Study Space backup? This restores the study plan and editable progress, retaining already earned XP and recorded attempts, then syncs with your computer.'+warning+' A recovery copy of the current browser data will be retained where storage permits.'))return
    // Restore PDFs before changing browser state; never overwrite a conflicting file.
    if(b.format==='study-space-2'&&Object.keys(b.materials).length){
     try{await api('/restore-materials',{format:b.format,values:b.values,materials:b.materials})}
@@ -238,5 +340,5 @@ const studyBackup=(()=>{
  function removeDamaged(){
   snapshotBefore();for(const k of damagedKeys({...localStorage}))localStorage.removeItem(k)
  }
- return {localOnly,validateProfile,validateValues,validateRecord,validateBaseline,damagedKeys,removeDamaged,validateSubset,replaceSubset,validateBundle,replaceBrowser,exportBackup,restoreFile,recoveryCopy,recoverPrevious}
+ return {localOnly,immutable,immutablePresent,compactBaseline,canonicalizeValues,migrateProgress,isQuota,storageWarning,validateProfile,validateValues,validateRecord,validateBaseline,damagedKeys,removeDamaged,validateSubset,replaceSubset,validateBundle,replaceBrowser,exportBackup,restoreFile,recoveryCopy,recoverPrevious}
 })()

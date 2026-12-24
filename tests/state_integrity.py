@@ -47,6 +47,37 @@ class StateTests(unittest.TestCase):
         state,_=merge_state({}, {'history66':[None,js([a])]})
         v,c=merge_state(state,{'history66':[None,js([b])]})
         self.assertEqual(json.loads(v['history66']),[a,b]);self.assertFalse(c)
+    def test_modern_history_migration_keeps_legacy_and_awards(self):
+        e={'m':1,'r':0,'key':'foo','type':'MCQ','ok':True,'help':False,'day':'2026-12-24','at':42,'eventId':'old'}
+        legacy={'m':0,'r':0,'key':'legacy','type':'MCQ','ok':False,'help':False,'day':'2026-12-24'}
+        state={'history66':js([legacy,legacy,e]),'@mastery2/award/question/foo':js({'xp':10,'kind':'question','day':'2026-12-24'})}
+        result,c=merge_state(state,{})
+        self.assertEqual(json.loads(result['history66']),[legacy,legacy])
+        self.assertEqual(json.loads(result['@mastery2/event/old']),e)
+        self.assertEqual(result['@mastery2/award/question/foo'],state['@mastery2/award/question/foo'])
+        self.assertFalse(c)
+        # An outdated device still sends a duplicate history entry; no duplicate
+        # persists, nor may stale deletion erase its canonical attempt/award.
+        after,c=merge_state(result,{'history66':[None,js([legacy,e])],'@mastery2/event/old':['@immutable-present-v1',None],'@mastery2/award/question/foo':[None,None]})
+        self.assertEqual(after,result);self.assertFalse(c)
+    def test_history_not_truncated_and_conflicting_event_preserved(self):
+        rows=[{'key':str(i)} for i in range(1800)]
+        state={'history66':js(rows)}
+        after,c=merge_state(state,{'history66':[js(rows),js(rows[-50:])]})
+        self.assertEqual(json.loads(after['history66']),rows);self.assertFalse(c)
+        e={'m':1,'r':0,'key':'foo','type':'MCQ','ok':True,'help':False,'day':'2026-12-24','at':42,'eventId':'old'}
+        differing=dict(e,ok=False)
+        result,_=merge_state({'@mastery2/event/old':js(e),'history66':js([differing])},{})
+        self.assertEqual(json.loads(result['history66']),[differing])
+        self.assertEqual(json.loads(result['@mastery2/event/old']),e)
+    def test_dictionary_directional_latest_atomic_and_increment_total(self):
+        key='study64/dictionary-v1/0/0'
+        base={'directional':{'term':{'x':{'right':False,'at':1,'attempts':1}}}}
+        a={'directional':{'term':{'x':{'right':False,'at':3,'attempts':2}}}}
+        b={'directional':{'term':{'x':{'right':True,'at':2,'attempts':2}},'definition':{'x':{'right':True,'at':2,'attempts':1}}}}
+        result,c=self.merge(key,base,a,b)
+        self.assertEqual(result['directional']['term']['x'],{'right':False,'at':3,'attempts':3})
+        self.assertTrue(result['directional']['definition']['x']['right']);self.assertFalse(c)
     def test_independent_focus_sessions_and_repeat(self):
         legacy={'focus':js({'2026-12-24':25})}
         mac={'day':'2026-12-24','minutes':25,'at':1}

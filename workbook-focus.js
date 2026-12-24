@@ -61,7 +61,7 @@ const workbookFocus=(()=>{
  function attach(doc,x){
   if(!doc?.body||!doc.contentType.includes('html')||x.url?.endsWith('.pdf')){shell(null);return}
   shell(doc)
-  if(doc.getElementById('workbookFocusSS'))return
+  if(doc.getElementById('workbookFocusSS')){if(typeof workbookFeedback!=='undefined'){workbookFeedback.scrollTables(doc);workbookFeedback.attach(doc,x)}return}
   const s=doc.createElement('style');s.id='workbookFocusSS';s.textContent=`
   @media screen{
    body .focusDockSS{display:none!important}
@@ -107,6 +107,7 @@ const workbookFocus=(()=>{
   }
   // Final-week guides retain their topic/goal plus existing links and all sections.
   // Dictionary dock only suppressed when equivalent reader toolbar access has been installed.
+  if(typeof workbookFeedback!=='undefined'){workbookFeedback.scrollTables(doc);workbookFeedback.attach(doc,x)}
  }
  return {attach}
 })()

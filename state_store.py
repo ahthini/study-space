@@ -1,5 +1,6 @@
 """Three-way study state merge and bounded private backup material helpers."""
 import base64
+from collections import Counter
 import json
 import re
 import time
@@ -23,12 +24,70 @@ def conflict(key,path,base,proposed,kept,records):
         records.append({'key':key,'path':list(path),'base':encoded(base),'proposed':encoded(proposed),'kept':encoded(kept)})
     return kept
 
+IMMUTABLE_PREFIXES = ('@mastery2/event/', '@mastery2/award/', '@focus2/session/')
+
+def immutable(key):
+    return key.startswith(IMMUTABLE_PREFIXES)
+
+def json_equal(a,b):
+    if equal(a,b):return True
+    try:return json.loads(a)==json.loads(b)
+    except (ValueError,TypeError):return False
+
+def history_union(*groups):
+    # Genuine legacy entries have no IDs; keep their original multiplicities.
+    # New entries with an eventId are copied into the immutable store below.
+    result=[];have=Counter()
+    for group in groups:
+        seen=Counter()
+        for item in group:
+            ident=json.dumps(item,sort_keys=True,ensure_ascii=False,separators=(',',':'))
+            seen[ident]+=1
+            if seen[ident]>have[ident]:result.append(item);have[ident]+=1
+    return result
+
+def valid_event(item):
+    # Only migrate well-formed modern attempt records. Keep malformed or
+    # conflicting legacy entries intact for the browser recovery validator.
+    if not isinstance(item,dict):return False
+    integer=lambda v:type(v) is int and v>=0
+    return (isinstance(item.get('eventId'),str) and bool(item['eventId']) and len(item['eventId'])<3900
+            and type(item.get('m')) is int and item['m'] in (0,1,2) and integer(item.get('r'))
+            and isinstance(item.get('key'),str) and isinstance(item.get('type'),str)
+            and type(item.get('ok')) is bool and type(item.get('help')) is bool
+            and isinstance(item.get('day'),str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}',item['day']) is not None
+            and integer(item.get('at')))
+
+def compact_history(result):
+    try:rows=json.loads(result['history66'])
+    except (KeyError,TypeError,ValueError):return
+    if not isinstance(rows,list):return
+    keep=[]
+    for row in rows:
+        if not valid_event(row):keep.append(row);continue
+        key='@mastery2/event/'+row['eventId']
+        value=json.dumps(row,ensure_ascii=False,separators=(',',':'))
+        if key not in result:result[key]=value
+        elif not json_equal(result[key],value):keep.append(row)
+    if len(keep)!=len(rows):result['history66']=json.dumps(keep,ensure_ascii=False,separators=(',',':'))
+
+
 def merge_tree(base,proposed,remote,key,path,records):
     # A change to a different subtree is independent; preserve both.
     if equal(proposed,remote) or equal(remote,base):return proposed
     if equal(proposed,base):return remote
     # Answer records and term results must stay atomic; otherwise the chosen
     # option and its grade could be combined from two different attempts.
+    if key.startswith('study64/dictionary-v1/') and len(path)==3 and path[0]=='directional' and path[1] in ('term','definition'):
+        def valid_attempt(v):
+            return isinstance(v,dict) and type(v.get('right')) is bool and type(v.get('attempts')) is int and v['attempts']>=0 and type(v.get('at')) in (int,float) and v['at']>=0
+        if valid_attempt(proposed) and valid_attempt(remote):
+            winner=dict(proposed if proposed['at']>remote['at'] else remote)
+            previous=base['attempts'] if valid_attempt(base) else 0 if base is MISSING else None
+            if previous is not None and min(proposed['attempts'],remote['attempts'])>=previous:
+                winner['attempts']=proposed['attempts']+remote['attempts']-previous
+            return winner
+        return conflict(key,path,base,proposed,remote,records)
     atomic=(len(path)>=2 and path[-2] in ('q','stats'))
     if atomic:return conflict(key,path,base,proposed,remote,records)
     if isinstance(proposed,dict) and isinstance(remote,dict) and (base is MISSING or isinstance(base,dict)):
@@ -52,13 +111,6 @@ def merge_tree(base,proposed,remote,key,path,records):
             result['passed']=bool(result['items']) and all(v.get('pick',MISSING)==v['correct'] for v in result['items'])
         return result
     if isinstance(base,list) and isinstance(proposed,list) and isinstance(remote,list):
-        # Stable event list: append independent events, retain deletions and avoid
-        # duplicate mirrored events. Individual events are immutable.
-        if key=='history66' and not path:
-            ident=lambda v: str(v.get('eventId') or json.dumps(v,sort_keys=True,ensure_ascii=False)) if isinstance(v,dict) else json.dumps(v,sort_keys=True)
-            a={ident(v):v for v in base};b={ident(v):v for v in proposed};c={ident(v):v for v in remote}
-            merged=merge_tree(a,b,c,key,('events',),records)
-            return sorted(merged.values(),key=lambda v:v.get('at',0) if isinstance(v,dict) and isinstance(v.get('at'),(int,float)) else 0)[-1600:]
         # FML's in-progress quiz stores items in a positional array. Merge only
         # when the round is unchanged and every position has the same identity.
         if path and path[-1]=='items' and key.startswith('fml-mcq-1-') and len(base)==len(proposed)==len(remote):
@@ -85,6 +137,22 @@ def merge_state(state,delta):
         if not isinstance(old,(str,type(None))) or not isinstance(new,(str,type(None))):raise ValueError('Invalid value')
         current=result.get(key,MISSING)
         old=MISSING if old is None else old;new=MISSING if new is None else new
+        if immutable(key):
+            if new is MISSING:continue
+            if current is MISSING:result[key]=new
+            elif not json_equal(current,new):conflict(key,(),old,new,current,records)
+            continue
+        if key=='history66':
+            try:
+                a=json.loads(current) if current is not MISSING else []
+                b=json.loads(new) if new is not MISSING else []
+                c=json.loads(old) if old is not MISSING else []
+                if all(isinstance(x,list) for x in (a,b,c)):
+                    combined=history_union(a,b,c)
+                    if combined or current is not MISSING or new is not MISSING:
+                        result[key]=json.dumps(combined,ensure_ascii=False,separators=(',',':'))
+                    continue
+            except (ValueError,TypeError):pass
         if equal(current,new):continue
         if equal(current,old):chosen=new
         elif equal(old,new):continue
@@ -100,6 +168,7 @@ def merge_state(state,delta):
                 chosen=conflict(key,(),old,new,current,records)
         if chosen is MISSING:result.pop(key,None)
         else:result[key]=chosen
+    compact_history(result)
     return result,records
 
 def save_conflicts(home,records):

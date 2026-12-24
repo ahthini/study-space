@@ -21,4 +21,10 @@ const bad=[
  ['@focus2/session/test','{"day":"2026-12-24","minutes":121,"at":2}'],['cv-maths-v1-0','{}']
 ]
 for(const [key,value] of bad){assert.throws(()=>b.validateBundle({format:'study-space-1',values:{...good,[key]:value}}),undefined,key);assert.deepEqual(Array.from(b.damagedKeys({...good,[key]:value})),[key])}
+const migrated=b.canonicalizeValues({...good,history66:JSON.stringify([event,event,{...event,eventId:'missing'}])})
+assert.equal(migrated.history66,'[]')
+assert.equal(JSON.parse(migrated['@mastery2/event/missing']).eventId,'missing')
+const compact=b.compactBaseline(migrated)
+assert.equal(compact['@mastery2/event/test'],b.immutablePresent)
+assert.equal(compact['@mastery2/event/missing'],b.immutablePresent)
 console.log('Backup validation passes',bad.length,'malformed cases; valid legacy/current records and corrected CV archive preserved; device-local timer excluded.')

@@ -4,6 +4,7 @@ const store='studySpace.v1'
 let profile=null,profileRecovery=false
 try{const stored=localStorage.getItem(store);if(stored)profile=studyBackup.validateProfile(JSON.parse(stored));profileRecovery=studyBackup.damagedKeys({...localStorage}).length>0}
 catch{profileRecovery=true}
+if(!profileRecovery)studyBackup.migrateProgress()
 
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
@@ -101,17 +102,24 @@ function basePlan(p,now=new Date()){
  return {assigned,queue}
 }
 let current,scheduled=[]
+// All completion routes share the same stable, once-only XP award.
+function completeSession(id,date,time){
+ if(!profile.done[id])mastery2.complete(id)
+ profile.done[id]=date+' '+time
+}
+const validCompletionTime=t=>typeof t==='string'&&/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(t)
 function toggle(id){
  const completing=!profile.done[id],before=xp()
- if(completing)mastery2.complete(id)
  if(profile.done[id]){
  const [date,time]=profile.done[id].split(' ')
  delete profile.done[id]
- if(profile.original&&!profile.original.some(s=>s.id===id)&&time!=='extra')profile.original.push({date,time,id})
+ // Date-only legacy completions and extra sessions never had a timed slot.
+ // Return them to the normal unscheduled queue rather than inventing one.
+ if(profile.original&&!profile.original.some(s=>s.id===id)&&validCompletionTime(time))profile.original.push({date,time,id})
  }
  else{
  const today=iso(new Date()),slot=scheduled.find(x=>x.id===id&&x.date===today)
- profile.done[id]=today+' '+(slot?.time||'extra')
+ completeSession(id,today,slot?.time||'extra')
  }
  save();render()
  if(completing)growth.celebrate(id,before)
@@ -322,13 +330,15 @@ function restore56(all,today,assigned,queue){
 function stats57(m){
  const out=$('stat57-'+m)
  if(!out)return
- let done=0,total=0,right=0,attempts=0
+ let done=0,total=0,right=0,attempts=0,assisted=0,firstRight=0,firstAttempts=0,legacyUnknown=0,legacyKnown=0
+ const history=m===2?mastery2.history():null
  data[m][2].forEach((_,r)=>{
- const s=get('@result'+m+'-'+r)
+ const s=workbookResultStats(m,r,get('@result'+m+'-'+r),history)
  done+=s.done||0;total+=s.total||0;right+=s.right||0;attempts+=s.attempts||0
+ assisted+=s.assisted||0;firstRight+=s.firstRight||0;firstAttempts+=s.firstAttempts||0;legacyUnknown+=s.legacyUnknown||0;legacyKnown+=s.legacyKnown||0
  })
- if(out)out.textContent=(total?done+'/'+total+' topics in opened guides':'No topics tracked yet')+(attempts?' · '+right+'/'+attempts+' correct':'')}
-
+ out.textContent=(total?done+'/'+total+' topics in opened guides':'No topics tracked yet')+(attempts?' · '+right+'/'+attempts+' correct'+(m===2?' (latest recorded)':''):'')+(m===2&&firstAttempts?' · '+firstRight+'/'+firstAttempts+' first recorded':'')+(m===2&&assisted?' · '+assisted+' assisted':'')+(m===2&&legacyKnown?' · '+legacyKnown+' older recorded':'')+(m===2&&legacyUnknown?' · '+legacyUnknown+' older result'+(legacyUnknown===1?'':'s')+' unclassified':'')
+}
 function finalsDashboard(all,today,assigned){
  const root=$('dashboard'),coach=$('coach'),agenda=$('optional').parentElement
  const date=root.firstElementChild,hello=date.nextElementSibling

@@ -70,7 +70,7 @@ function calculate(s){
  const unary={sqrt:Math.sqrt,cbrt:Math.cbrt,log:Math.log10,log10:Math.log10,ln:Math.log,log2:Math.log2,exp:Math.exp,abs:Math.abs,ceil:Math.ceil,floor:Math.floor,
  sin:x=>Math.sin(x*unit),cos:x=>Math.cos(x*unit),tan:x=>Math.abs(Math.cos(x*unit))<1e-15?NaN:Math.tan(x*unit),
  asin:x=>Math.asin(x)/unit,acos:x=>Math.acos(x)/unit,atan:x=>Math.atan(x)/unit}
- const list={sum,mean,atan2:a=>a.length===2&&(a[0]!==0||a[1]!==0)?Math.atan2(a[0],a[1])/unit:NaN,norm:a=>Math.hypot(...a),sd:a=>Math.sqrt(mean(a.map(x=>(x-mean(a))**2))),
+ const list={sum,mean,atan2:a=>a.length===2&&(a[0]!==0||a[1]!==0)?Math.atan2(a[0],a[1])/unit:NaN,norm:a=>Math.hypot(...a),sd:a=>Math.sqrt(mean(a.map(x=>(x-mean(a))**2))),sdsample:a=>a.length>1?Math.sqrt(sum(a.map(x=>(x-mean(a))**2))/(a.length-1)):NaN,
  dot:a=>a.length%2?NaN:sum(a.slice(0,a.length/2).map((x,k)=>x*a[k+a.length/2])),
  det:a=>a.length===4?a[0]*a[3]-a[1]*a[2]:NaN}
  function expr(min=0){
@@ -112,9 +112,9 @@ dock.innerHTML=`<div class="line"><strong>Calculator</strong><button id="angle97
 <output id="value97" aria-live="polite"></output>
 <div class="keys97"></div>
 <details><summary>Vectors and statistics</summary><div class="keys97"></div>
-<small>Separate values with commas. SD uses the population. For dot(1,2,3,4), the vectors are (1,2) and (3,4). Enter a 2 × 2 determinant row by row. Type atan2(y,x) for a quadrant-aware angle, ceil(x) to round up, or floor(x) to round down.</small></details>`
+<small>Separate values with commas. SD divides by N (population); sₙ₋₁ divides by n−1 (sample, at least 2 values). Type sd(…) or sdsample(…). For dot(1,2,3,4), the vectors are (1,2) and (3,4). Enter a 2 × 2 determinant row by row. Type atan2(y,x) for a quadrant-aware angle, ceil(x) to round up, or floor(x) to round down.</small></details>`
 const [angle,closeCalc]=dock.querySelectorAll('button'),input=dock.querySelector('input'),out=dock.querySelector('output')
-const keys={'√':'sqrt(','∛':'cbrt(','x²':'^2','x³':'^3','xʸ':'^','log₂':'log2(','log₁₀':'log(','eˣ':'exp(','sin⁻¹':'asin(','cos⁻¹':'acos(','tan⁻¹':'atan(','SD':'sd('}
+const keys={'√':'sqrt(','∛':'cbrt(','x²':'^2','x³':'^3','xʸ':'^','log₂':'log2(','log₁₀':'log(','eˣ':'exp(','sin⁻¹':'asin(','cos⁻¹':'acos(','tan⁻¹':'atan(','SD':'sd(','sₙ₋₁':'sdsample('}
 let solved=false,trigger
 function resetResult(){solved=false;out.textContent=''}
 input.oninput=resetResult
@@ -136,10 +136,10 @@ function press(k){
  else if(input.value.length+v.length<=400)input.setRangeText(v,input.selectionStart,input.selectionEnd,'end')
  input.scrollLeft=input.scrollWidth
 }
-const rows=['√ ∛ x² x³ xʸ log₁₀ ln log₂ eˣ π sin cos tan ( ) sin⁻¹ cos⁻¹ tan⁻¹ AC ⌫ 7 8 9 ÷ % 4 5 6 × e 1 2 3 − Ans 0 . , + =','norm dot det mean SD sum abs']
+const rows=['√ ∛ x² x³ xʸ log₁₀ ln log₂ eˣ π sin cos tan ( ) sin⁻¹ cos⁻¹ tan⁻¹ AC ⌫ 7 8 9 ÷ % 4 5 6 × e 1 2 3 − Ans 0 . , + =','norm dot det mean SD sₙ₋₁ sum abs']
 dock.querySelectorAll('.keys97').forEach((grid,n)=>rows[n].split(' ').forEach(k=>{
  const b=document.createElement('button')
- b.textContent=k;b.onclick=()=>press(k)
+ b.textContent=k;b.onclick=()=>press(k);if(k==='SD'||k==='sₙ₋₁'){b.title=k==='SD'?'Population standard deviation (divide by N)':'Sample standard deviation (divide by n−1)';b.setAttribute('aria-label',b.title)}
  if(k==='=')b.className='primary'
  grid.append(b)
 }))

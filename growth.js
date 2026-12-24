@@ -23,18 +23,19 @@ function path(){
  box.scrollTop=Math.max(0,here.offsetTop-box.clientHeight*.42)
 }
 const labels=['Confident','Needs practice','Revisit','Not attempted']
-function evidence(x){
- const stats=get('@result'+x.id),i=[0,10,21][x.m]+x.r
+function evidence(x,history=null){
+ const stats=workbookResultStats(x.m,x.r,get('@result'+x.id),history),i=[0,10,21][x.m]+x.r
  const labs=['W','N'].map(k=>({...get('@lab44/'+k+i),key:k+i}))
  const n=stats.attempts||0,r=stats.right||0,miss=labs.find(a=>a.miss)
- const category=miss||n>=3&&r/n<.5?2:n>=3&&r/n>=.8||!n&&labs.some(a=>a.stage>=2)?0:n||labs.some(a=>a.tries)?1:3
- return {x,category,key:miss?.key||'W'+i,n,r,miss}
+ const category=miss||n>=3&&r/n<.5?2:n>=3&&r/n>=.8||!n&&labs.some(a=>a.stage>=2)?0:n||stats.assisted||stats.legacyUnknown||labs.some(a=>a.tries)?1:3
+ return {x,category,key:miss?.key||'W'+i,n,r,miss,firstRight:stats.firstRight||0,firstAttempts:stats.firstAttempts||0,assisted:stats.assisted||0,legacyUnknown:stats.legacyUnknown||0,legacyKnown:stats.legacyKnown||0}
 }
 function insights(m){
- const rows=guides(profile).filter(x=>!x.bonus&&x.m===m).map(evidence)
- const box=panel(names[m]+' · Revision insights','<p>Choose a week to practise.</p><details><summary>How your results are grouped</summary><p>Confident means at least 80% across three or more marked answers, or two successful practice stages with no quiz data. Below 50% across three or more answers or an outstanding Practice Room mistake means revisit.</p></details>'+[2,1,0,3].map(k=>{
+ const history=m===2?mastery2.history():null
+ const rows=guides(profile).filter(x=>!x.bonus&&x.m===m).map(x=>evidence(x,history))
+ const box=panel(names[m]+' · Revision insights','<p>Choose a week to practise.</p><details><summary>How your results are grouped</summary><p>Confident means at least 80% across three or more marked answers, or two successful practice stages with no quiz data. Below 50% across three or more answers or an outstanding Practice Room mistake means revisit. Ethics uses the latest independent answers per stable question, with older recorded results labelled; first recorded answers and assisted attempts are shown separately.</p></details>'+[2,1,0,3].map(k=>{
  const set=rows.filter(row=>row.category===k)
- return set.length?'<h3 class="status62 s'+k+'">'+labels[k]+' · '+set.length+'</h3>'+set.map(row=>'<button class="topic62" data-drill="'+row.key+'">'+esc(row.x.title)+'<small>'+(row.n?row.r+' / '+row.n+' correct · ':'')+(row.miss?'Review missed practice':row.key[0]==='N'?'Calculation':'Written practice')+' →</small></button>').join(''):''
+ return set.length?'<h3 class="status62 s'+k+'">'+labels[k]+' · '+set.length+'</h3>'+set.map(row=>'<button class="topic62" data-drill="'+row.key+'">'+esc(row.x.title)+'<small>'+(row.n?row.r+' / '+row.n+' correct'+(m===2?' latest recorded':'')+' · ':'')+(m===2&&row.firstAttempts?row.firstRight+' / '+row.firstAttempts+' first recorded · ':'')+(m===2&&row.assisted?row.assisted+' assisted · ':'')+(m===2&&row.legacyKnown?row.legacyKnown+' older recorded · ':'')+(m===2&&row.legacyUnknown?row.legacyUnknown+' older unclassified · ':'')+(row.miss?'Review missed practice':row.key[0]==='N'?'Calculation':'Written practice')+' →</small></button>').join(''):''
  }).join(''))
  learning66.insights(box,m,rows)
  const filter=document.createElement('select')

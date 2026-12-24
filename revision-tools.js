@@ -58,7 +58,7 @@ function formulas(){
  $('mod99').onchange=$('term99').oninput=draw;draw()
 }
 function pool(m,mock=false){
- const attempted=new Set(get('history66',[]).map(t=>t.key))
+ const attempted=new Set(mastery2.history().filter(mastery2.validEvidence).filter(h=>h.attempted!==false).map(t=>t.canonical||t.key))
  const rows=[]
  for(const mod of profile.modules){
  if(m>=0&&mod!==m)continue
@@ -78,7 +78,7 @@ function pool(m,mock=false){
  }
  return rows.concat(examBank.rows.filter(x=>profile.modules.includes(x.m)&&(m<0||x.m===m)&&(mock||x.place!=='mock'||attempted.has(x.key))).map(x=>({...x})))
 }
-function setup(mock){
+function setup(mock,preset=null){
  const title=mock?'Timed mock exam':'Adaptive revision'
  panel(title,modules()+`<p>${mock?'A practice mix of multiple choice and written questions. Answers stay hidden until submission. The clock continues if you close the panel.':'Start with mistakes, older topics and approaching exams. Review each answer as you go.'}</p>
  ${mock?'<label>Minutes <input id=minutes99 type=number min=1 max=180 value=20></label>':'<label>Topics <select id=scope99></select></label>'}
@@ -105,7 +105,7 @@ function setup(mock){
  $('hint99').textContent=n?n+' questions in this session. Written answers are self-reviewed.':'No questions match. Select another difficulty, module or topic.'
  $('start99').disabled=!n
  }
- $('mod99').onchange=choices;$('count99').onchange=refresh;$('level99').onchange=refresh;choices()
+ $('mod99').onchange=choices;$('count99').onchange=refresh;$('level99').onchange=refresh;if(preset)$('mod99').value=String(preset.m);choices();if(preset&&!mock){$('scope99').value=preset.m+'-'+preset.r;$('count99').value='3';refresh()}
  $('start99').onclick=()=>{
  if(mock&&!$('minutes99').reportValidity())return
  const mins=mock?Number($('minutes99').value):0
@@ -114,19 +114,23 @@ function setup(mock){
  const today=dayNo(iso(new Date())),history=mastery2.history().filter(mastery2.validEvidence)
  for(const x of available){
  const wk=history.filter(h=>h.m===x.m&&h.r===x.r)
- const own=wk.filter(h=>h.key===x.key),last=own.at(-1)
- const days=today-dayNo(last?.day||wk.at(-1)?.day||iso(new Date()))
- const misses=wk.slice(-6).filter(h=>!h.ok).length
+ const id=x.canonical||x.key,family=x.family||id
+ const own=history.filter(h=>h.m===x.m&&(h.canonical||h.key)===id&&h.attempted!==false),last=own.at(-1)
+ const relatives=history.filter(h=>h.m===x.m&&(h.family||h.canonical||h.key)===family&&(h.canonical||h.key)!==id&&h.attempted!==false)
+ const missedRelative=relatives.at(-1),delayedAlternative=!last&&missedRelative&&!missedRelative.ok&&dayNo(missedRelative.day)<today
+ const days=Math.max(0,today-dayNo(last?.day||wk.at(-1)?.day||iso(new Date())))
+ const misses=wk.filter(h=>h.attempted!==false).slice(-6).filter(h=>!h.ok).length
  const due=dayNo(profile.dates[x.m])-today
- x.priority=Math.random()+(mock?(x.place==='mock'&&!last?3:last?-1:0):(last&&!last.ok?40:0)+misses*2+Math.min(days,10)+(due>=0&&due<=7?3:0)-(last?.ok&&days<3?10:0))
- x.reason=last&&!last.ok?'Retry a missed question':misses?'Recent mistakes in this week':days?'Spaced review':'Practise this week'
+ x.priority=Math.random()+(mock?(x.place==='mock'&&!last?3:last?-1:0):(delayedAlternative?46:last&&!last.ok?40:0)+(preset?.objectiveId&&[...own,...relatives].some(h=>h.objectiveId===preset.objectiveId)?5:0)+misses*2+Math.min(days,10)+(due>=0&&due<=7?3:0)-(last?.ok&&days<3?10:0))
+ x.reason=last&&!last.ok?'Retry a missed question':delayedAlternative?'Delayed retry · a different question on the same skill':misses?'Recent mistakes in this week':days?'Spaced review':'Practise this week'
  }
  available.sort((a,b)=>b.priority-a.priority)
  const items=[]
  while(items.length<n){
- const idx=!mock?0:available.findIndex(x=>!items.some(y=>x.family&&x.m===y.m&&x.family===y.family)&&(!mock||!!x.opts.length===(items.length%3!==2))&&x.week!==items.at(-1)?.week)
+ const idx=available.findIndex(x=>!items.some(y=>x.m===y.m&&(x.family||x.canonical||x.key)===(y.family||y.canonical||y.key))&&(!mock||!!x.opts.length===(items.length%3!==2))&&(!mock||x.week!==items.at(-1)?.week))
+ const distinct=available.findIndex(x=>!items.some(y=>x.m===y.m&&(x.family||x.canonical||x.key)===(y.family||y.canonical||y.key)))
  const alt=available.findIndex(x=>!!x.opts.length===(items.length%3!==2))
- const [x]=available.splice(idx>=0?idx:mock&&alt>=0?alt:0,1)
+ const [x]=available.splice(idx>=0?idx:distinct>=0?distinct:mock&&alt>=0?alt:0,1)
  x.opts=[...x.opts]
  for(let i=x.opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x.opts[i],x.opts[j]]=[x.opts[j],x.opts[i]]}
  items.push(x)
@@ -157,7 +161,7 @@ function finish(){
  save()
 }
 function solution(x){
- return '<p><b>Model answer</b> · '+esc(x.a)+'</p><p>'+esc(x.why)+'</p>'
+ return '<p><b>Model answer</b> · '+esc(x.a)+'</p><p>'+String(x.why||'').split('\n').map(esc).join('</p><p>')+'</p>'
 }
 function draw(){
  const s=session
@@ -210,28 +214,31 @@ function draw(){
  finish();results()
  }
 }
-function selfMark(parent,x){
- if(x.logged){parent.insertAdjacentHTML('beforeend','<p>Self-review · '+(x.self?'Understood':'Revisit')+(x.earned?' · +'+x.earned+' XP':'')+'</p>');return}
+function selfMark(parent,x,onSaved=()=>{}){
+ if(x.logged){parent.insertAdjacentHTML('beforeend','<p>Self-review · '+(x.self?'Understood':'Revisit')+(Number.isInteger(x.practicePoints)?' · '+x.practicePoints+' / '+x.practiceTotal+' practice points':'')+(x.earned?' · +'+x.earned+' XP':'')+'</p>');return}
  const attempted=!!x.pick?.trim()||!!x.paper
- mastery2.rubric(parent,mastery2.criteria(x),attempted,(ok,score,total)=>{x.self=ok;x.practicePoints=score;x.practiceTotal=total;record(x,ok,attempted,true);save();parent.insertAdjacentHTML('beforeend','<p role=status>Saved'+(x.earned?' · +'+x.earned+' XP':'')+'</p>')})
+ mastery2.rubric(parent,mastery2.criteria(x),attempted,(ok,score,total)=>{x.self=ok;x.practicePoints=score;x.practiceTotal=total;record(x,ok,attempted,true);save();parent.insertAdjacentHTML('beforeend','<p role=status>Saved'+(x.earned?' · +'+x.earned+' XP':'')+'</p>');onSaved()})
 }
 function results(){
  const {items,mock}=session
- const marked=items.filter(x=>x.opts.length&&x.pick!=null)
- const missed=marked.filter(x=>x.pick!==x.a)
- const topics=[...new Set(missed.map(x=>names[x.m]+' '+weekName(x.m,x.r)))]
  const elapsed=mock?(Number.isFinite(session.elapsedSeconds)?'<p>Time used: '+Math.floor(session.elapsedSeconds/60)+' min '+session.elapsedSeconds%60+' sec / '+esc(session.minutes)+' min allowed.</p>':'<p>Time allowed: '+esc(session.minutes)+' min. Actual elapsed time was not recorded for this older session.</p>'):''
- const box=panel(mock?'Mock review':'Session review',elapsed+'<h3>'+ (marked.length?(marked.length-missed.length)+' / '+marked.length+' attempted MCQs correct':'No MCQs attempted')+'</h3><p>'+items.filter(x=>!x.pick?.trim()&&!x.paper).length+' blank · Written answers are self-reviewed.</p>'+(topics.length?'<p>Revisit '+topics.join(', ')+'</p>':'')+'<button id=again99>New session</button>')
+ const box=panel(mock?'Mock review':'Session review',elapsed+'<section id=scoreSummary99></section><button id=again99>New session</button>')
+ function updateScore(){
+ const s=mastery2.mockSummary(items)
+ const topics=s.weaknesses.slice(0,3).map(t=>names[t.m]+' '+weekName(t.m,t.r)+' · '+t.lost+'/'+t.available+' practice points missed')
+ $('scoreSummary99').innerHTML='<h3>'+s.objectiveCorrect+' / '+s.objectiveAvailable+' available MCQ points</h3><p>'+ (s.objectiveTotal?s.objectiveCorrect+' / '+s.objectiveTotal+' attempted MCQs correct':'No MCQs attempted')+' · '+s.blank+' blank</p><p><b>Written</b> · '+s.writtenPoints+' / '+s.writtenAvailable+' available self-marked practice points'+(s.pending?' · '+s.pending+' attempted answer(s) still need review':'')+'</p><p>Practice points only, not official exam marks.</p>'+(topics.length?'<p><b>Revisit'+(s.pending?' so far':'')+'</b> · '+esc(topics.join('; '))+'</p>':'')
+ }
+ updateScore()
  items.forEach((x,i)=>{
  const el=document.createElement('details')
  el.innerHTML='<summary>'+(i+1)+' · '+names[x.m]+' · '+weekName(x.m,x.r)+' · '+(x.difficulty||'Unrated')+' · '+(!x.pick?.trim()&&!x.paper?'Blank':!x.opts.length?'Self-review':x.pick===x.a?'Correct':'Revisit')+(x.earned?' · +'+x.earned+' XP':'')+'</summary><p>'+esc(x.q)+'</p><p style="white-space:pre-wrap">Your answer · '+esc(x.pick||(x.paper?'Worked on paper':'—'))+'</p>'+solution(x)
- if(!x.opts.length)selfMark(el,x)
+ if(!x.opts.length){if(!x.pick?.trim()&&!x.paper)el.insertAdjacentHTML('beforeend','<p>Blank answer · 0 of '+mastery2.criteriaCount(x)+' available practice points.</p>');else selfMark(el,x,updateScore)}
  box.append(el)
  })
  if(mock){const review=document.createElement('button');review.className='primary';review.textContent='Finish mock review · claim eligible XP';const note=document.createElement('p');note.setAttribute('role','status');review.onclick=()=>{const result=mastery2.reviewMock(session);note.textContent=result.message;save();if(result.xp)review.disabled=true};box.append(review,note)}
  $('again99').onclick=()=>{sessionStorage.removeItem(key);session=null;home()}
 }
-return ()=>{
+const launch=()=>{
  session=JSON.parse(sessionStorage.getItem(key)||'null')
  if(!session||session.items.some(x=>!profile.modules.includes(x.m)))return home()
  if(!session.done&&session.mock&&Date.now()>=session.end){finish();return results()}
@@ -248,4 +255,11 @@ return ()=>{
  b.after(end)
  }
 }
+launch.objectiveRetry=(m,r,objectiveId)=>{
+ if(!profile.modules.includes(m))return launch()
+ session=JSON.parse(sessionStorage.getItem(key)||'null')
+ if(session&&!session.done)return launch()
+ setup(false,{m,r,objectiveId})
+}
+return launch
 })()

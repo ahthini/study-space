@@ -212,7 +212,18 @@ const studyTools=(()=>{
    let state={}
    try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
    if(!state.stats||typeof state.stats!=='object')state={stats:{},queue:[],i:0,mode:'term'}
+   // Earlier rounds did not record which direction was attempted. Preserve that
+   // legacy history without pretending it establishes either new direction.
+   if(!state.directional||typeof state.directional!=='object')state.directional={}
+   for(const mode of ['term','definition']){
+    if(!state.directional[mode]||typeof state.directional[mode]!=='object')state.directional[mode]={}
+   }
    const byKey=new Map(rows.map(r=>[normalize(r.word),r]))
+   const direction=mode=>state.directional[mode==='definition'?'definition':'term']
+   const statsFor=mode=>direction(mode)
+   const countRight=mode=>rows.filter(row=>statsFor(mode)[normalize(row.word)]?.right===true).length
+   const countTried=mode=>rows.filter(row=>Object.hasOwn(statsFor(mode),normalize(row.word))).length
+   const countMissed=mode=>rows.filter(row=>statsFor(mode)[normalize(row.word)]?.right===false).length
    state.queue=Array.isArray(state.queue)?state.queue.filter(k=>byKey.has(k)):[]
    state.i=Math.max(0,Math.min(Number(state.i)||0,state.queue.length))
    const save=()=>localStorage.setItem(key,JSON.stringify(state))
@@ -223,23 +234,26 @@ const studyTools=(()=>{
    const actions=make('div','dictActionsSS',''),content=make('div','dictQuestionSS','');panel.append(title,note,meter,actions,content)
    const button=(holder,label,fn)=>{const b=make('button','',label);b.onclick=fn;holder.append(b);return b}
    const start=(mode,missed=false)=>{
-    const allKeys=[...byKey.keys()],stats=state.stats
+    const allKeys=[...byKey.keys()],stats=statsFor(mode)
     const pool=missed?allKeys.filter(k=>stats[k]&&stats[k].right===false):allKeys
     state.mode=mode
     state.queue=shuffle(pool).sort((a,b)=>Number(!!stats[a]?.right)-Number(!!stats[b]?.right)||Number(!!stats[a])-Number(!!stats[b])).slice(0,10)
     state.i=0;state.pick=null;state.options=null;save();render()
    }
    function render(){
-    const mastered=rows.filter(row=>state.stats[normalize(row.word)]?.right).length
-    const seen=rows.filter(row=>state.stats[normalize(row.word)]).length
-    note.textContent=mastered+' / '+rows.length+' terms recalled correctly in your latest attempts · '+seen+' tried. Practice only; no exam score or XP change.'
+    const mastered=rows.filter(row=>{const k=normalize(row.word);return statsFor('term')[k]?.right===true&&statsFor('definition')[k]?.right===true}).length
+    const legacy=rows.filter(row=>Object.hasOwn(state.stats,normalize(row.word))).length
+    note.textContent='Definition → keyword: '+countRight('term')+'/'+rows.length+' correct ('+countTried('term')+' tried). Keyword → definition: '+countRight('definition')+'/'+rows.length+' correct ('+countTried('definition')+' tried). Both directions: '+mastered+'/'+rows.length+'. '+(legacy?'Earlier attempts: '+legacy+' terms (direction not recorded). ':'')+'Latest attempts only; no exam score or XP change.'
+    meter.setAttribute('aria-label','Dictionary terms recalled in both directions')
     meter.value=mastered
     actions.replaceChildren();content.replaceChildren()
     if(state.i>=state.queue.length){
      button(actions,'Definition → keyword',()=>start('term'))
      button(actions,'Keyword → definition',()=>start('definition'))
-     const missed=rows.filter(row=>state.stats[normalize(row.word)]?.right===false).length
-     if(missed)button(actions,'Retry '+missed+' missed',()=>start(state.mode,true))
+     for(const mode of ['term','definition']){
+      const missed=countMissed(mode)
+      if(missed)button(actions,'Retry '+missed+' missed · '+(mode==='term'?'definition → keyword':'keyword → definition'),()=>start(mode,true))
+     }
      if(state.queue.length)content.append(make('p','','Round complete. Start another round to cover remaining terms.'))
      return
     }
@@ -256,7 +270,7 @@ const studyTools=(()=>{
     for(const option of state.options.filter(v=>byKey.has(v))){
      const r=byKey.get(option),b=button(choices,promptVal(r),()=>{
       if(state.pick!=null)return
-      state.pick=option;state.stats[k]={right:option===k,attempts:(state.stats[k]?.attempts||0)+1};save();render()
+      state.pick=option;const stats=statsFor(mode);stats[k]={right:option===k,attempts:(stats[k]?.attempts||0)+1,at:Date.now()};save();render()
      })
      if(state.pick!=null){b.disabled=true;if(option===k)b.classList.add('dictCorrectSS');else if(option===state.pick)b.classList.add('dictWrongSS')}
     }
@@ -436,7 +450,7 @@ const studyTools=(()=>{
     return !!prior&&(prior===current||raw.length>=109&&prior.length>=100&&current.startsWith(prior))
    })
    if(!history.some(h=>(h.canonical||h.key)===canonical)&&(oldCredited||g.legacyCorrect))mastery2.award('question',canonical,0)
-   learning66.log(x.m,r,canonical,g.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:'Workbook MCQ stable',evidenceStem:current})
+   learning66.log(x.m,r,canonical,g.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:'Workbook MCQ stable',evidenceStem:current,...(typeof workbookFeedback!=='undefined'?workbookFeedback.context(card):{})})
    if(!g.ok){
     const section=card.closest('section,article'),answer=card.dataset.solution||''
     put('mistake/'+x.url+'/'+canonical,{url:x.url,section:section?.id||'',anchor:prompt.slice(0,70),text:[prompt,'Your answer · '+String(g.choice||''),answer?'Model answer · '+answer:''].filter(Boolean).join(' — ')})
@@ -454,7 +468,7 @@ const studyTools=(()=>{
    // Existing first-correct legacy awards are already in the preserved XP baseline. Seed a
    // zero award only for an old item without any new mastery history, never for a fresh/assisted retry.
    if(detail.legacyCorrect&&!mastery2.history().some(h=>(h.canonical||h.key)===canonical))mastery2.award('question',canonical,0)
-   learning66.log(x.m,x.r,canonical,detail.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:id.startsWith('F')?'Ethics workbook cumulative MCQ':'Ethics workbook section MCQ'})
+   learning66.log(x.m,x.r,canonical,detail.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:id.startsWith('F')?'Ethics workbook cumulative MCQ':'Ethics workbook section MCQ',...(!id.startsWith('F')&&typeof workbookFeedback!=='undefined'?workbookFeedback.context(card):{})})
   })
   // The same whole-module paper was embedded in every introductory section.
   // Keep one copy at the end of the module's calculation practice book.
@@ -563,6 +577,151 @@ const studyTools=(()=>{
    const norm=n=>(n?.textContent||'').replace(/\s+/g,' ').trim()
    const model=p.querySelector(':scope>.model24')
    const genericCheck='Compare the result with the question. Substitute it back where possible and check the units, sign and rounding.'
+   const genericCase='Change one fact in the scenario. Which part of the conclusion still follows, and which depends on that fact?'
+   // Only replace the generated closing fallback. Use the actual question, not
+   // unrelated neighbouring content or a model-generated guess.
+   const question=norm(p.querySelector(':scope>.whyPrompt'))||norm(p.querySelector(':scope>.whyLine.whyPrompt'))
+   const q=question.replace(/^(?:Question|Worked example|Practice exam question[^—]*)\s*[—·:]\s*/i,'')
+   const choose=rules=>rules.find(([id,pattern])=>(id!=='feature-target'||x.m===0)&&pattern.test(q))
+   const numerical=[
+    ['vector-length',/\b(?:vector.*length|normalise [a-z]\s*=|normalize [a-z]\s*=|unit vector|length of (?:the )?vector)\b/i,'Check the norm from squared components; after normalising, length should be one and a nonzero vector keeps its direction.'],
+    ['vector-products',/\b(?:elementwise product|element.wise product|xᵀy|dot product)\b/i,'Which output is requested: one scalar sum of matching products, or a vector of separate componentwise products?'],
+    ['residual-measures',/\b(?:error measures|mean absolute error|root mean squared error|mean squared error|two errors|sum of errors|residuals.*differ)\b/i,'Check whether errors are signed, absolute or squared before aggregating; opposite signs must not cancel in absolute or squared loss.'],
+    ['neighbour-vote',/\b(?:nearest labels|equal votes|distances paired|predict the class for K|K\s*=\s*\d+.*neighbou?r)\b/i,'Keep the distance and class label paired while sorting; choose K neighbours, then count votes under the specified voting rule.'],
+    ['colour-coordinates',/\b(?:turn the ball blue|still ball|crop.*ball|dot moves from|journey)\b/i,'Check that colour values and coordinate positions are separate; for movement, subtract the start position from the end.'],
+    ['edge-difference',/\b(?:strongest change|edge strength|row reads|adjacent differences)\b/i,'Compare neighbouring intensity differences, retaining the direction if signed response is requested.'],
+    ['rotation',/\b(?:rotate|anticlockwise|quarter.turn|translation order|rotate and translate|rotation matrix)\b/i,'Check the pivot, coordinate convention and order; apply the inverse transform to recover the original point.'],
+    ['equal-logits',/\b(?:equal logits|logits.*equal|equal scores)\b/i,'If the scores are identical, do their exponentials match and do the resulting probabilities sum to one?'],
+    ['reprojection-error',/\breprojection error\b/i,'Compare measured and projected image coordinates in the same units; use the requested distance between them.'],
+    ['affine-matches',/\b(?:point matches|correspondences)\b.*\b(?:affine|homography|transformation)\b/i,'Count independent unknowns and constraints per correspondence; check that point configurations are non-degenerate.'],
+    ['pooling',/\b(?:max pooling|average pooling|pool the block|pool each map)\b/i,'Which values lie inside one pooling window? Apply the stated max or mean, then use stride and padding to count outputs.'],
+    ['frame-noise',/\b(?:independent frame noise|aligned frames.*reduce|reduce.*\bnoise)\b/i,'Check that independent-frame averaging reduces noise standard deviation by the square root of the number of frames.'],
+    ['tree-average',/\b(?:trees predict|ensemble predicts|tree predictions)\b/i,'Use the stated ensemble weighting; for equal-weight regression trees, average their individual predictions.'],
+    ['boosting',/\b(?:boosting|residual.tree|weak classifier)\b/i,'Check whether the next stage changes example weights or adds a scaled correction to the current prediction.'],
+    ['retained-variance',/\b(?:eigenvalues?|components?)\b.*\b(?:retain|variance|explained)\b/i,'Add the largest retained eigenvalues and divide by total variance; is the percentage threshold reached?'],
+    ['dropout',/\b(?:dropout|retention probability|retained unit)\b/i,'Is the unit retained or dropped? For inverted dropout, verify the retained activation is scaled by the keep probability.'],
+    ['masked-loss',/\b(?:masked.only|masked patches?.*loss|MAE loss|loss.*masked patches?)\b/i,'Check the loss includes only the specified masked targets; visible patches must not enter a masked-only mean.'],
+    ['patch-count',/\b(?:patches|patch tokens|patch count|patch values)\b/i,'Count patches along both image axes, then distinguish total, visible and masked tokens and any extra class token.'],
+    ['f1',/\bF1\b|harmonic mean/i,'Check that F1 lies between the two positive precision and recall values; it should be nearer the smaller one.'],
+    ['average-precision',/\b(?:mAP|AP)\b|\b[Aa]verage precision\b/,'Have you used precision at each relevant rank and the intended averaging rule, rather than averaging raw ranks?'],
+    ['retrieval-rank',/\b(?:rank|returned results|retrieved items)\b.*\b(?:relevant|hits|recall|precision)\b|\b(?:relevant|hits)\b.*\b(?:rank|cutoff|returned|retrieved)\b/i,'At the requested cutoff, count relevant results returned; distinguish precision of returned results from recall of all relevant items.'],
+    ['iou-dice',/\b(?:IoU|Jaccard|Dice|intersection over union|overlap coefficient)\b/i,'Check the overlap and denominator separately; shared pixels must not be counted twice in the union.'],
+    ['gap-ratio',/\b(?:selection gap|rate gap|percentage points|rate ratio|ratio of rates|relative rate|referral rate|approval rates|selection rates|false.positive rates)\b/i,'Use each group’s own population. Is the requested comparison a percentage-point difference or a ratio?'],
+    ['false-rate',/\b(?:false[- ]positive|false[- ]negative|FPR|FNR|specificity|sensitivity|recall|precision|confusion matrix|TP\s*[=:]|FP\s*[=:]|TN\s*[=:]|FN\s*[=:])\b/i,'Name the reference population before dividing: actual positives, actual negatives, or predicted positives? Do the counts match that population?'],
+    ['accuracy',/\b(?:accuracy|decisions were right|misclassified|correct decisions|correct predictions|correct classifications)\b/i,'Count the correct cases and all assessed cases separately. Would the result hide an important minority class?'],
+    ['regression-residual',/\b(?:residual degrees of freedom|RSE)\b/i,'Check how many fitted coefficients consume degrees of freedom, then verify the residual variance and its square root.'],
+    ['regression-error',/\b(?:residual|observed minus predicted|predicted too high|predicted too low|how far off|prediction error|squared error)\b/i,'Recompute the prediction from the given input. Is observed minus predicted signed correctly, and squared only if requested?'],
+    ['regression',/\b(?:regression|least squares|fitted (?:line|rule)|intercept|prediction rule|delivery costs|predicted rent|staff sandwich|rule predict|passers.by|predicted.*observed)\b|ŷ\s*=/i,'Substitute the given input into the fitted rule; check the units of the slope and whether the intercept is added once.'],
+    ['bayes',/\b(?:Bayes|posterior|prior probability|conditional probability|likelihood ratio)\b/i,'Check which event is conditioned on; the denominator must include all routes to the observed evidence.'],
+    ['odds',/\b(?:odds|logit|sigmoid|logistic|BCE|binary cross.entropy)\b/i,'Check whether you need odds, a logit or a probability; a probability must lie between zero and one.'],
+    ['softmax',/\b(?:softmax|cross.entropy|negative log loss)\b/i,'For class probabilities, check the total is one; the loss uses the probability assigned to the correct target.'],
+    ['svm',/\b(?:SVM|margin|hyperplane|decision boundary|support vector)\b/i,'Check whether the question asks for the score, predicted side or perpendicular distance to the boundary; they are not interchangeable.'],
+    ['attention',/\b(?:attention|query key|attention weights|transformer)\b/i,'Check which token supplies the query and which tokens supply keys and values; attention weights should normalise over the allowed keys.'],
+    ['kmeans',/\b(?:K.means|cluster centre|cluster centers|cluster centre|dendrogram|grouping.*centre|cluster.*SSE|clusters? .*centre|centre.*SSE|joins cluster)\b/i,'Keep the old centres fixed while assigning points, then recompute each centre from its assigned members.'],
+    ['centroid',/\b(?:centroid|first (?:horizontal|vertical) moment|shape moment)\b/i,'Check the coordinate weighting and divide by the total area or mass, not by an unrelated image dimension.'],
+    ['stereo',/\b(?:stereo|disparity|pixel gap|depth from|two aligned cameras)\b|\bcamera.*baseline\b/i,'Check disparity in the stated left/right convention; with fixed focal length and baseline, larger disparity means nearer depth.'],
+    ['projection',/\b(?:focal length|pinhole|projected|projection|perspective|homogeneous division|image plane)\b/i,'Substitute the depth into the projection relationship; for fixed focal length, should a farther object appear smaller?'],
+    ['motion',/\b(?:velocity|speed|frame intervals?|frames per second|pixels per frame|elapsed time)\b/i,'Check whether the denominator is time or frame intervals; keep the displacement direction separate from speed magnitude.'],
+    ['pixel-storage',/\b(?:bytes|bits per channel|grey levels|gray levels|storage|uncompressed image)\b/i,'Check whether the question asks for bits or bytes; multiply pixels by channels and bits per channel before converting.'],
+    ['time-windows',/\b(?:time points|time series|complete windows|previous \d+ to predict)\b/i,'Count only complete input–target windows; check whether the next target still fits inside the available sequence.'],
+    ['convolution',/\b(?:convolution|cross.correlation|kernel|stride|padding|filter response|filter outputs?|filter window|filter weights|pixel window)\b/i,'Trace one window: which input positions and weights contribute? Check stride, padding and whether the kernel is flipped.'],
+    ['shape',/\b(?:tensor|shape|dimensions|channels?|parameter count|head parameters|features per image|concatenate|count learned weights)\b/i,'List each axis in order and check which dimensions change; for parameters, count weights and any stated biases separately.'],
+    ['dot-product',/\b(?:dot product|weighted sum|linear combination|inner product)\b/i,'Multiply matching inputs and weights before adding; include the bias exactly once if the rule has one.'],
+    ['variance',/\b(?:variance|standard deviation|covariance|correlation)\b/i,'Check that you use the intended measure of spread or co-movement, and its stated normalisation.'],
+    ['summation',/\b(?:sum of|mean of|average of|calculate.*mean|find.*mean|compute.*mean|summation)\b|[∑Σ]/i,'Check that each intended entry is included once, then divide by the correct number of entries if taking a mean.'],
+    ['distance',/\b(?:Euclidean|Manhattan|distance|nearest neighbou?r|norm|direct path)\b/i,'Check that you compare matching coordinates and apply the requested distance rule, not a different norm.'],
+    ['coordinates',/\b(?:coordinate|address|origin|translation|rotation|transformation|passive change|active change|move right|move left|displacement)\b/i,'Which frame and sign convention are used? Apply the inverse change if possible and verify the original point.'],
+    ['gradient',/\b(?:gradient|learning rate|SGD|weight update|gradient descent|backpropagation)\b/i,'Check the sign of the gradient and learning-rate step; an update for minimisation moves against the gradient.'],
+    ['activation',/\b(?:ReLU|activation|neuron|weighted input)\b/i,'Compute the weighted sum first, then apply the stated activation; only the activation output goes onward.'],
+    ['tree',/\b(?:trees?|leaf|leaves|pruning|impurity|Gini|parent mean|child predictions)\b/i,'Check which samples follow each branch; the split score or leaf prediction must use those samples, not the parent by default.'],
+    ['epoch',/\b(?:epoch|batch size|updates per epoch|complete batches)\b/i,'Count examples per batch and batches per epoch; check whether the final incomplete batch is included.'],
+    ['numeric-threshold',/\b(?:cut.off|threshold|flagged|flagging)\b/i,'Apply the stated cutoff to each score; check equality at the threshold and whether a higher or lower score is flagged.'],
+    ['cost',/\b(?:cost|break.even|threshold|saving)\b/i,'Separate each error or cost component. Apply its own weight and check the requested total, difference or break-even condition.']
+   ]
+   const concepts=[
+    ['residual-measures',/\b(?:residuals?|observed minus predicted|two errors|error measures|square residuals|εᵢ|eᵢ)\b/i,'Distinguish observed-minus-predicted residuals from unobserved population errors; do signed, absolute or squared errors answer this question?'],
+    ['learning-v-rule',/\b(?:stores every training email|door opens.*sensor|does it learn|learner get its target|predicts the original missing pixels|only .* named|only .* names)\b/i,'Are the predictions fitted from examples or fixed by a hand-written rule? If fitted, where does the training target come from?'],
+    ['probability-task',/\b(?:probability prediction|belongs to .*class|real score.*probability|confidently wrong|logits.*equal|equal logits)\b/i,'Does the output represent a score, a probability or a hard class? Check whether probabilities are valid and how confidence affects loss.'],
+    ['bootstrap',/\b(?:bootstrap(?:ping)?|OOB|out.of.bag|observation be left out.*sample|sample of the same size)\b/i,'Check which samples a learner saw during fitting; out-of-bag evidence must come from examples not used by that learner.'],
+    ['linear-stack',/\b(?:every layer just draws a line|hidden layer.*affine|only affine operations|five linear layers)\b/i,'Would composing only affine maps still give one affine map? Identify where a nonlinearity changes expressive power.'],
+    ['batch-pipeline',/\b(?:minibatches|packs a batch|fetches a sample|normalisation statistics|normalization statistics)\b/i,'Separate sample loading, batch assembly and fitting preprocessing; which data may supply the fitted statistics?'],
+    ['pixel-colour-motion',/\b(?:turn the ball blue|colour.*without moving|cropping.*still ball|why did only one number change)\b/i,'Which changed: the colour value, the physical position, or its reported coordinate?'],
+    ['smoothing-edge',/\b(?:smoothing before edge|edge detection|strongest change|edge strength)\b/i,'Which local intensity change marks the edge? Would excessive smoothing remove or weaken that evidence?'],
+    ['geometric-matching',/\b(?:homography|point matches|correspondences?|tolerance of .*pixels|rotated book cover|corner easier to match|geometric verification)\b/i,'Can the proposed matches satisfy one geometrically consistent transformation? Check residuals and independent correspondences.'],
+    ['histogram',/\b(?:normalised histogram|normalized histogram|identical descriptors|same descriptors|different flags)\b/i,'Does the representation keep spatial arrangement or only counts? Could different images produce the same descriptor?'],
+    ['morphology',/\b(?:foreground speckles|isolated speck|morpholog|erosion|dilation|opening|closing)\b/i,'Which foreground structures shrink, grow or disappear under the stated operation? Verify it preserves the needed object.'],
+    ['hough',/\b(?:Hough space|Hough transform|pixels vote for a line|separate pixels vote)\b/i,'In image space, what is one point? In parameter space, what does its vote represent, and where do votes intersect?'],
+    ['ncc',/\b(?:NCC|normalised cross.correlation|normalized cross.correlation|patch gets brighter everywhere)\b/i,'What brightness changes does normalisation remove, and which geometric changes still disrupt the match?'],
+    ['rotation-order',/\b(?:rotate and translate|rotation.*opposite order|R−1=R|R\^.?-1|transformation.*swapped|which direction does a transformation)\b/i,'Which direction does the transformation map, and which operation is applied first? Check by tracing one point or applying the inverse.'],
+    ['epipolar',/\b(?:epipolar|search along a line|viewing rays.*camera separation|x2TFx1|x₂.*F.*x₁)\b/i,'Which image point maps to which epipolar line? Check the matrix direction and whether the corresponding point lies on that line.'],
+    ['variational-encoder',/\b(?:variational encoder|VAE|autoencoder)\b/i,'What is encoded, what is reconstructed, and why might the latent representation include a distribution rather than one point?'],
+    ['snake-weights',/\b(?:snake weights|active contour|snake energy)\b/i,'Which term favours smoothness and which term attracts the contour to image evidence? What happens if one dominates?'],
+    ['nonlinearity',/\b(?:why add a step after the weighted sum|more flexible than a weighted sum|linear layers without nonlinear)\b/i,'Could a stack of purely linear operations express a new nonlinear relationship without an activation?'],
+    ['active-passive',/\b(?:active (?:change|transformation)|passive|reference frame|change of origin|reporting origin|stationary ball|fixed point)\b/i,'Did the physical point move, or did only its numerical coordinates change? State which frame is fixed.'],
+    ['dropout',/\b(?:dropout|batch normalisation|batch normalization)\b/i,'Distinguish training from evaluation behaviour; which randomness or stored statistics should be used at each stage?'],
+    ['pca',/\b(?:PCA|principal component|LDA|linear discriminant|dimensionality reduction|eigenvector)\b/i,'Identify what the method optimises and whether it needs labels; check whether fitting uses training data only.'],
+    ['leakage',/\b(?:leak|training and test|train and test|held.out|test set|cross.validation|validation set|randomly splitting|split.*patient|entire dataset)\b/i,'Which data were available when fitting or choosing settings? Keep the genuinely unseen evaluation data outside every fitting step.'],
+    ['generalisation',/\b(?:generalisation|generalization|learnt|learned anything|memorise|memoriz|overfit|unseen examples|new patients)\b/i,'What result on genuinely unseen examples would distinguish learning a reusable pattern from memorising training cases?'],
+    ['learning-types',/\b(?:supervised|unsupervised|self.supervised|semi.supervised|reinforcement learning|manual labels|learning target|clustering|category labels)\b/i,'Where does the training target come from: supplied labels, the data itself, environmental reward, or no target?'],
+    ['precision-recall',/\b(?:precision|recall|false positives?|false negatives?|FPR|FNR|confusion|sensitivity|specificity|AUC|ROC)\b/i,'State the denominator of the metric, and the kind of mistake it reveals. Would a different decision threshold alter it?'],
+    ['image-threshold',/\b(?:threshold|cut.off)\b.*\b(?:text|image|pixel|lighting|illumination)\b/i,'Check whether the lighting varies spatially; would the same global cutoff separate foreground and background everywhere?'],
+    ['threshold',/\b(?:threshold|cut.off|decision from|probability from a decision|flagged|flagging)\b/i,'Keep scores and the decision rule separate: which decisions change if the cutoff moves while scores stay fixed?'],
+    ['causality',/\b(?:causality|causal|intervention|correlation|caused|confounding)\b/i,'Does the evidence show an association or an intervention effect? Name a plausible alternative cause.'],
+    ['nearest-neighbour',/\b(?:KNN|nearest.neighbou?r|neighbours?|distance metric)\b/i,'Which neighbours are selected under the stated scale and distance? Is the conclusion a vote or an average?'],
+    ['svm-kernel',/\b(?:SVM|margin|support vector|RBF|kernel trick|hyperplane)\b/i,'Distinguish the decision boundary, margin and kernel-induced similarity; which one would the proposed change affect?'],
+    ['signed-score',/\b(?:negative for .*positive for|positive for .*negative for|signed score|decision boundary)\b/i,'Check the stated sign convention; a score’s sign gives the class decision, not a calibrated probability.'],
+    ['tree-average',/\b(?:trees predict|ensemble predicts|tree predictions)\b/i,'Check whether the ensemble combines class votes or numeric predictions; use the aggregation rule stated.'],
+    ['tree-ensemble',/\b(?:trees?|forest|bagging|boosting|leaf|split|pruning|impurity)\b/i,'Identify what is learned in one tree versus how multiple trees combine or correct their predictions.'],
+    ['regression-error',/\b(?:residual|prediction error|squared error)\b/i,'Is the prediction too high or too low? Check the sign under the observed-minus-predicted convention.'],
+    ['parameters',/\b(?:count learned weights|parameter count|how many parameters|number of parameters|count.*parameters|trainable parameters)\b/i,'Check the number of input-to-output connections and whether each output has a bias.'],
+    ['summation-vector',/\b(?:dot product|matrix multiplication|vector multiplication)\b/i,'Check which entries correspond before combining them; preserve the stated order and dimensions.'],
+    ['neural-activation',/\b(?:activation|neuron|linear layers|nonlinear|weighted sum|ReLU)\b/i,'Could stacking the same operations without a nonlinear activation still express a new nonlinear relationship?'],
+    ['gradient-training',/\b(?:gradient|backpropagation|SGD|learning rate|training update|training.*weights|weights.*training|weight update)\b/i,'Which quantities are learned, and which settings are fixed by the experiment? Trace the update to the stated objective.'],
+    ['cnn-filter',/\b(?:CNN|convolution|image filter|learned filter|filter weights|kernel|SIFT|feature map|pooling)\b/i,'Which operation creates the response, and which weights are learned rather than hand-designed?'],
+    ['attention',/\b(?:attention|transformer|token|patch attends|query.*key)\b/i,'Which positions contribute information to this token, and how are those contributions weighted?'],
+    ['augmentation',/\b(?:augmentation|flipped|horizontal flip|crop.*label)\b/i,'Does the proposed transformation preserve the target label for this task, or can it change the correct answer?'],
+    ['segmentation',/\b(?:semantic segmentation|instance segmentation|segmentation|pixel.*class|mask|filled region|outline)\b/i,'What output is required: a class per pixel, a separate object identity, or merely an outline?'],
+    ['retrieval',/\b(?:retrieval|rank|search return|geometric verification|visual vocabulary|descriptor)\b/i,'Does the output identify a category or rank specific matching instances? What evidence tests the correspondence?'],
+    ['tracking',/\b(?:tracking|tracker|tracked|frame|identity continuity|detector briefly fails)\b/i,'Can the same object identity be followed across frames, rather than detecting a new object independently each time?'],
+    ['stereo',/\b(?:stereo|disparity|epipolar|fundamental matrix|weak calibration|multi.view)\b|\bcamera.*baseline\b/i,'Which relation is constrained by the camera geometry, and what extra information is needed to recover metric depth?'],
+    ['projection',/\b(?:projection|perspective|homogeneous|focal length|image plane)\b/i,'Which quantities are 3D coordinates, and which are image coordinates? Where does depth enter the mapping?'],
+    ['representation',/\b(?:image vector|pixel order|pixel|RGB|colour|image storage|row.*column)\b/i,'Keep the pixel positions and channel values distinct; would changing the order change the interpretation?'],
+    ['shape',/\b(?:shape descriptor|region.based|silhouette|invariance|outline|filled region)\b/i,'Which property should remain unchanged under the transformation, and which evidence would show the descriptor failed?'],
+    ['gan',/\b(?:GAN|generator|discriminator|adversarial)\b/i,'Which network is being updated, what signal reaches it, and what stays fixed during that update?'],
+    ['contrastive',/\b(?:CLIP|contrastive|positive pair|negative pair|positive sample.*negative|negative sample.*positive)\b/i,'Which pairs should become closer or farther apart, and is the objective aligned with that distinction?'],
+    ['feature-target',/\b(?:feature.*target|target.*feature|one observation|input.*output|goes in.*comes out|what is a feature|what is a target|which quantities are inputs)\b/i,'Identify one complete observation, its input features and the target (if the task uses one).'],
+    ['classification-regression',/\b(?:classification|regression|classify|categorical target|continuous target)\b/i,'What type of output is required: a category, probability or continuous number? Does the chosen model match it?']
+   ]
+   const cases=[
+    ['agent-permission',/\b(?:planner.*execute|agentic action|cannot execute|execute its own code|initiate transfers|live write)\b/i,'What action is newly possible, which permission enables it, and which person can stop or reverse it?'],
+    ['historical-label',/\b(?:past hires|sole examples of merit|more training data.*universal|historical labels|measurement and feedback)\b/i,'Who or what supplied the labels? Could previous decisions influence what is treated as success, even with more examples?'],
+    ['intelligibility',/\b(?:readable rule|bizarre correlation|non.intuitiveness|intelligibility|intuitive explanation)\b/i,'Can someone read the rule and still find its reasoning unjustified? Check the evidence for the decisive relationship.'],
+    ['data-flow',/\b(?:final answer from a hosted assistant|client notes.*external chat|data.flow review|integration integrity|semantic consistency|field passes validation)\b/i,'Trace data from collection through transfer, processing and output. Which controls or source checks are missing along that path?'],
+    ['copyright-intermediate',/\b(?:deletes its corpus|model is just numbers|intermediate copying|corpus after fitting)\b/i,'Separate what was copied during training from what remains in the model or output; which stage needs its own evidence?'],
+    ['frozen-inference',/\b(?:frozen trained predictor|freezes a trained model|claim about inference|runs only when clicked)\b/i,'Does the model infer a result from new input even if its learned parameters are frozen and a human initiates the run?'],
+    ['policy-change',/\b(?:material change|contractor coverage|organisational fit|operational critique)\b/i,'Which users, tasks and changes fall within the approval? Name a trigger for review and proof the rule actually applies.'],
+    ['benefit-validation',/\b(?:benefit validation|high adoption percentage|adoption rates)\b/i,'What outcome, baseline and comparison would establish benefit rather than simply widespread use?'],
+    ['hindsight',/\b(?:hindsight bias|information discovered later|judg.*later information)\b/i,'What evidence was actually available at the time of the decision, rather than only afterwards?'],
+    ['accountability',/\b(?:accountability|appeals?|reviewers?|review.*result|contest|challenge refusals?|reverse|override|refused applicant|human oversight|deployer oversight|human review)\b/i,'Can the responsible reviewer see the decision evidence and actually change or reverse the outcome?'],
+    ['causality',/\b(?:causal inference|causal claim|cause of|caused the gap|proves.*caused|confounding)\b/i,'What would distinguish the claimed cause from an alternative explanation? Identify the comparison or evidence needed.'],
+    ['proportionality',/\b(?:proportionate|legitimate aim|less intrusive|need.*fairness|alternative design|benefits.*harms)\b/i,'Name the aim and a plausible less intrusive alternative; what evidence shows whether the extra burden is justified?'],
+    ['disparity',/\b(?:fairness|disparity|disadvantages?|COMPAS|equal offers|different cutoffs?|group.*gap|protected characteristic|selection bias|subgroup|bias against|certificate caused|cutoffs?.*sex)\b/i,'Which groups and comparison populations are relevant? Does the evidence establish a gap, or also establish its cause?'],
+    ['privacy-identifiability',/\b(?:re.identif|anonymous|anonym|rare job|identif|pseudonym|linked records|lookup key|grouping enough|obscure records)\b/i,'Could a realistic recipient link the data back to someone using other information? Name the linkage evidence.'],
+    ['copyright',/\b(?:copyright|training copies|training practice|training question|29A|Getty|opt.out|licen[cs]|output.*own|own.*output|human design|authorship|substantial paragraph|copied passage)\b/i,'Separate permission to copy for training, rights in the generated output, and whether publication infringes an identifiable work.'],
+    ['privacy-purpose',/\b(?:lawful basis|special.category|consent|purpose|retention|privacy|personal data|health data|illness|public posts|information journey|collecting chats|reusing.*training)\b/i,'Identify the actual data, purpose and recipients; what evidence establishes that the proposed processing is justified and bounded?'],
+    ['ai-act',/\b(?:AI Act|classification sequence|listed use|high.risk|provider obligation|provider duties|deployer|intended purpose|limited.task|definition.*system|Clearview sanctions|fixed cut.off.*inference|where is the inference)\b/i,'Identify the actual use, role and applicable classification condition before assigning obligations; what evidence supports each?'],
+    ['data-quality',/\b(?:data quality|stale|yesterday.s data|gross.*net|identity key|incorrect record|corrected centrally|join |warehouse|masking|raw records|tax year|citation)\b/i,'Trace the value back to its source, then check whether the correction reaches the actual decision or released output.'],
+    ['transparency',/\b(?:transparency|explanation|code.*public|decision trace|convincing reason|discloses?|invent.*reason|reasoning trace|black box|audit log|cannot explain|decline.*reason)\b/i,'Could the explanation be checked against the actual decision trace, rather than merely sounding plausible?'],
+    ['governance',/\b(?:governance|policy|approval|approved tool|approved.*assistant|annual review|annual training|inventory|staff guidance|supplier settings|release condition|disclosure threshold)\b/i,'Does the control name an accountable owner, a trigger, an action and evidence that it happens before the harm?'],
+    ['authority',/\b(?:agency|agent|authoris|authority|system boundaries|automated run|permission|live records|booking|employer.*cut.off|blames a model|model.*authorised)\b/i,'Who authorised the action, who could prevent it, and what decision log or permission record would establish that?'],
+    ['finance-risk',/\b(?:financial authority|prudential|investment signal|orders? exceed limits|fraud|default rates|bank|credit|loan|affordability|financial)\b/i,'Separate the benefit or risk score from authority to act; what controls and outcome evidence protect the affected customer?'],
+    ['liability',/\b(?:liability|negligence|overlapping regulation|court challenge|legal duty|breach of duty)\b/i,'Identify the specific duty or legal basis, the relevant conduct and evidence linking it to the alleged harm.'],
+    ['evaluation',/\b(?:adoption rates|better service|effectiveness|success|evidence of benefit|average score|limits of security controls)\b/i,'What measurable outcome would show real benefit or harm, beyond activity counts or a single average?'],
+    ['responsibility',/\b(?:responsibility|actor|stakeholder|responsible|ethical reasoning|moral|duty.based|consequential)\b/i,'Link one named actor’s actual capacity to act to a concrete precaution; explain who would still bear the remaining risk.']
+   ]
+   const plain=q.replace(/^\d+[.]\s*/,'')
+   const quantitative=calculation||/\b(?:calculate|compute|find|how many|how far|give the (?:value|result|shape|prediction)|what is the (?:value|result|distance|depth|cost|probability|prediction))\b/i.test(plain)&&/[0-9]/.test(plain)
+   const selected=(quantitative?choose(numerical):null)||(x.m===2?choose(cases):choose(concepts))
    const genericMarks='Use the marks printed in the question. The numbered steps explain the method. Only an explicit marking scheme assigns points to individual parts.'
    const genericSum='The symbol ∑ means repeat the expression to its right for each indicated item and add the results. A repeated index picks entries from the same item. Complete each sum before dividing.'
    for(const line of [...p.querySelectorAll(':scope>.whyLine')]){
@@ -571,6 +730,8 @@ const studyTools=(()=>{
     const label=norm(title)
     // Target only repetitive generated text, preserving links and authored explanations.
     for(const node of [...line.childNodes])if(node.nodeType===3){
+     const originalText=node.textContent
+     if(selected&&/^(?:Check|Check yourself)$/i.test(label)&&(originalText.includes(genericCheck)||originalText.includes(genericCase))){node.textContent=originalText.replace(genericCheck,selected[2]).replace(genericCase,selected[2]);line.dataset.checkFocusSS=selected[0]}
      node.textContent=node.textContent.replace(genericCheck,calculation?'Substitute back if possible; check units, sign and rounding.':'Can you explain why this answer fits the question?').replace(genericMarks,'Use the question’s stated marks. Only a marking scheme confirms the point-by-point allocation.').replace(genericSum,'Σ: repeat the expression for each indicated item, then add. A repeated index refers to the same item. Complete the sum before dividing.')
     }
     if(calculation||!line.matches('.whyStep'))continue
@@ -677,7 +838,7 @@ const studyTools=(()=>{
    setTimeout(()=>{
     const graded=card.isConnected?card:d.querySelectorAll(selector)[index]
     if(!x.bonus&&prompt&&graded?.querySelector('.bad,.good,.choice.wrong,.choice.right,.feedback.right,.feedback.wrong,button.right,button.wrong')){
-     learning66.log(x.m,x.r,x.id+'-'+prompt.slice(0,110)+'-'+index,!graded.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong'),'Quiz',keywordSupport.helped(card),{difficulty:'Foundation',verified:true,source:'Workbook MCQ'})
+     learning66.log(x.m,x.r,x.id+'-'+prompt.slice(0,110)+'-'+index,!graded.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong'),'Quiz',keywordSupport.helped(card),{difficulty:'Foundation',verified:true,source:'Workbook MCQ',...(typeof workbookFeedback!=='undefined'?workbookFeedback.context(graded):{})})
     }
     if(prompt&&graded?.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong')){
      const feedback=clean(graded.querySelector('output,.feedback,.fb,.good,.choice.right,button.right'))
@@ -730,11 +891,9 @@ const learning66=(()=>{
   }
  }
  function log(m,r,key,ok,type,help=false,meta={}){
-  const list=get('history66',[])
-  const event=mastery2.record(m,r,key,ok,type,help,meta,list)
-  list.push(event)
-  ls.history66=JSON.stringify(list.slice(-6000))
-  setTimeout(reconcile,0)
+  const event=mastery2.record(m,r,key,ok,type,help,meta)
+  // mastery2.record owns the single immutable attempt store. Never mirror
+  // modern entries into history66, which is now a legacy-only migration source.
   return event.earned
  }
  function insights(box,m,rows){

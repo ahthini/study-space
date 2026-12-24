@@ -6,7 +6,7 @@ function allowedDay(p,m,date){
 function fits(p,x,date,time,booked){
  const times=booked.filter(s=>s.date===date&&s.id!==x.id).map(s=>s.time)
  for(const [id,v] of Object.entries(p.done))if(id!==x.id&&v.startsWith(date))times.push(v.slice(11))
- return allowedDay(p,x.m,date)&&times.length<2&&times.every(t=>t==='extra'||Math.abs(mins(time)-mins(t))>=60)
+ return allowedDay(p,x.m,date)&&times.length<2&&times.every(t=>!validCompletionTime(t)||Math.abs(mins(time)-mins(t))>=60)
 }
 function plan(p,now=new Date()){
  if(!p.original)return basePlan(p,now)
@@ -67,7 +67,7 @@ function planner(){
  const rows=[...scheduled,...past].sort(chronological).concat(queue,all.filter(x=>profile.excluded?.includes(x.id)&&!profile.done[x.id]))
  const box=panel('Study timetable',`<div class=bar53><button id=add53 class=primary>+ Add session</button><button id=load53>Adjust workload</button><button id=balance53>Rebalance</button><button id=ical53>Calendar reminders</button><button id=file53>Import PDF</button></div>
  <p>Drag a workbook onto a date in Calendar overview, or use Edit below. The day before an exam is reserved for that subject. Two sessions maximum per day.</p>
- ${rows.map((x,i)=>`<div class=line><small>${x.date?pretty(x.date)+' · '+esc(x.time):'Unscheduled'} · ${names[x.m]}</small><span>${x.done?'✓ ':''}${esc(x.title)}</span><button data-edit="${i}">Edit</button></div>`).join('')}`)
+ ${rows.map((x,i)=>`<div class=line><small>${x.date?pretty(x.date)+' · '+(esc(x.time)||'Time not recorded'):'Unscheduled'} · ${names[x.m]}</small><span>${x.done?'✓ ':''}${esc(x.title)}</span><button data-edit="${i}">Edit</button></div>`).join('')}`)
  box.querySelectorAll('[data-edit]').forEach(b=>b.onclick=()=>editSession(rows[b.dataset.edit]))
  $('add53').onclick=()=>editSession()
  $('load53').onclick=()=>workload()
@@ -123,7 +123,7 @@ function editSession(item,date=item?.date,resource){
   profile.excluded=(profile.excluded||[]).filter(id=>id!==x.id)
   const list=scheduled.filter(t=>t.id!==x.id)
   if(done){
-   profile.done[x.id]=date+' '+time
+   completeSession(x.id,date,time)
    if(date<today&&item?.date>=today)fillGap(list,item,now)
   }else{
    delete profile.done[x.id];list.push({...x,date,time})
@@ -255,7 +255,7 @@ function workload(day=iso(new Date())){
    if(pace==='Rest')profile.skip=day
    else if(profile.skip===day)delete profile.skip
    if(pace)ls.energy=JSON.stringify({...get('energy'),[day]:pace==='Rest'?'Low':pace})
-   profile.overrides={...profile.overrides,[day]:chosen.concat(Object.values(profile.done).filter(s=>s.startsWith(day)&&!s.endsWith('extra')).map(s=>s.slice(11))).sort()}
+   profile.overrides={...profile.overrides,[day]:chosen.concat(Object.values(profile.done).filter(s=>s.startsWith(day)).map(s=>s.slice(11)).filter(validCompletionTime)).sort()}
    commitPlan(list)
   }
   $('cancel53').onclick=planner

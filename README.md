@@ -1,6 +1,6 @@
 # Study Space
 
-**Beta** · Start at 0 XP with your own timetable. Quick Practice lets you choose **Covered topics** to review completed workbooks only. Only your chosen answer turns green or red.
+**Beta** · Start at 0 XP with your own timetable. Quick Practice lets you choose **Covered topics** to review completed workbooks only. Your choice and the correct answer are identified after submission.
 
 A revision app for Fundamentals in Machine Learning, Computer Vision and Ethics. Pick your subjects, tell Pip when you can study, and get a personal timetable. You can change your choices later.
 
@@ -125,7 +125,7 @@ Some practice material is AI-generated. These questions are unofficial. Check di
 ### While a workbook is open
 
 - Press **⌘F** on Mac or **Ctrl+F** on Windows to find a term. Use **Sidebar** to jump between sections.
-- Open **Calculator** to keep the question visible. Try `sqrt(3^2+4^2)` for 5. **log₁₀**, **log₂** and **ln** use different bases. Check **DEG** or **RAD** before using trigonometry. **Ans** reuses the last result. Expand **Vectors and statistics** for dot products, norms, 2 × 2 determinants and population standard deviation.
+- Open **Calculator** to keep the question visible. Try `sqrt(3^2+4^2)` for 5. **log₁₀**, **log₂** and **ln** use different bases. Check **DEG** or **RAD** before using trigonometry. **Ans** reuses the last result. Use `sd(…)` for population standard deviation or `sdsample(…)` for sample standard deviation (divide by n−1). Expand **Vectors and statistics** for dot products, norms, 2 × 2 determinants and population standard deviation.
 - **Check the result and reasoning** works offline. For a follow-up, use **Ask Pip** after setting up the optional tutor below.
 
 ### Changing your timetable
@@ -140,21 +140,21 @@ Some practice material is AI-generated. These questions are unofficial. Check di
 | Rebuild from my available times | **Timetable → Rebalance**. Review proposed moves and any sessions that cannot fit before applying. |
 | Get reminders | **Timetable → Calendar reminders** downloads an ICS file. Import it into your calendar. Events reserve one hour with a 15-minute alert. This is a snapshot. Replace the old import after rescheduling to avoid duplicates. |
 
-**Your own papers.** In **Timetable → Import PDF**, choose the subject and a trusted PDF up to 8 MB. Upload it, choose a date and save. The file lives under your computer’s `.study-space/materials` folder. Paired browsers can read it. The JSON progress backup does not contain the PDFs. Keep separate copies, and copy that folder as well when changing computers. Removing a session does not erase the uploaded file.
+**Your own papers.** In **Timetable → Import PDF**, choose the subject and a trusted PDF up to 8 MB. Upload it, choose a date and save. The file lives under your computer’s `.study-space/materials` folder. Paired browsers can read it. A full backup while the computer is reachable includes referenced local PDFs, up to 32 MB combined. A progress-only backup taken offline does not include PDFs; keep separate copies. Removing a session does not erase the uploaded file.
 
 ### Understanding XP
 
-The circle shows progress towards today’s XP goal. See **Daily XP goal** for an estimate per scheduled workbook and a forecast for level 25. The forecast assumes you attempt half of the remaining questions at 75% accuracy and complete the scheduled sections. It excludes optional recall and perfect-round bonuses. The estimate changes as you work or edit the plan.
+The circle shows progress towards today’s XP goal. Daily XP estimates are based on remaining foundation opportunities, not predicted exam marks. Level thresholds scale with selected modules, and existing XP balances are preserved.
 
 | Activity | XP |
 | --- | ---: |
-| Complete a scheduled session | 25 |
-| Finish every lesson check in a weekly workbook | 100 |
-| Answer a workbook quiz question correctly on the first try | 10 |
-| Perfect section quiz / weekly review | 20 / 50 bonus |
-| Correct first attempt on a daily recall card | 10 |
+| First completion of a session | 10 |
+| First independent, verified correct Foundation / Applied / Challenge answer | 5 / 10 / 20 |
+| Eligible delayed recovery of a missed question | 15 |
+| First exam-ready milestone for a topic | 30 |
+| Reviewed qualifying timed mock | 50 per day |
 
-Practice Room drills and opening a recap do not award XP. Level thresholds scale with the selected modules.
+Practice Room, quick recall and exam-style practice can earn these awards when the answer qualifies. Assisted answers and repeated successes do not earn duplicate independent XP. A reviewed timed mock qualifies at 20 or more configured minutes, 10 or more questions and at least 80% attempted; its practice points are not official marks. Opening a recap does not award XP.
 
 ### Focus with Pip
 

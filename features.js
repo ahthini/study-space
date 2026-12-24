@@ -130,6 +130,64 @@ function enhance(all,today){
  refreshThemes()
  $('dashboard').append(settings)
 }
+// Derive the Ethics aggregate from saved question identities, not ephemeral
+// button colours. Latest independent answers remain distinct from first
+// recorded answers and assisted activity. Legacy first-only records are
+// retained conservatively, without guessing a wrong/assisted result.
+function workbookResultStats(m,r,previous={},history=null){
+ if(m!==2)return previous
+ const week=r+1,late=r>=9,events=history||mastery2.history(),byQuestion=new Map()
+ const getRow=id=>{if(!byQuestion.has(id))byQuestion.set(id,{seen:false,first:null,latest:null,assisted:0,legacyKnown:false,legacyUnknown:false});return byQuestion.get(id)}
+ const identity=late?new RegExp('^workbook-mcq/2/'+week+'/lesson/([0-9]+)/item/([0-9]+)$'):new RegExp('^ethics-workbook/'+week+'/case/([0-9]+)/field/([0-9]+)$')
+ for(const h of events){
+  if(h.m!==2||h.r!==r||h.attempted===false||!h.verified||!mastery2.validEvidence(h))continue
+  const match=identity.exec(String(h.canonical||h.key||''))
+  if(!match)continue
+  const row=getRow(match[1]+'/'+match[2]);row.seen=true
+  if(h.help){row.assisted++;continue}
+  if(row.first===null)row.first=!!h.ok
+  row.latest=!!h.ok
+ }
+ if(late){
+  const prefix='@xp30/quiz/eth/'+week+'/'
+  for(const k of Object.keys(ls)){
+   if(!k.startsWith(prefix))continue
+   const match=/^([0-9]+)\/([0-9]+)$/.exec(k.slice(prefix.length))
+   if(!match)continue
+   const row=getRow(match[1]+'/'+match[2]),v=ls.getItem(k)
+   if(v==='10'){
+    // The legacy key is an independent first-correct marker; it can predate
+    // the stable events. Never let it replace a later independent result.
+    row.first=true
+    if(row.latest===null){row.latest=true;row.legacyKnown=true}
+   }else if(v==='0'&&!row.seen){row.legacyUnknown=true}
+  }
+ }else{
+  const legacy=get('surrey-ethics-workbook-3:'+week),byLegacy=new Map()
+  for(const [k,v] of Object.entries(legacy.first||{})){
+   const match=/^F?([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v!=='boolean')continue
+   const id=match[1]+'/'+match[2],row=byLegacy.get(id)||{first:[],current:[]};row.first.push(v);byLegacy.set(id,row)
+  }
+  for(const [k,v] of Object.entries(legacy.q||{})){
+   const match=/^F?([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v?.ok!=='boolean')continue
+   const id=match[1]+'/'+match[2],row=byLegacy.get(id)||{first:[],current:[]};row.current.push(v.ok);byLegacy.set(id,row)
+  }
+  for(const [id,v] of byLegacy){
+   const row=getRow(id)
+   // Older records did not identify assisted attempts or chronological order
+   // across equivalent section/cumulative questions. Use only unambiguous
+   // outcomes when no stable attempt can establish the latest result.
+   const unanimous=a=>a.length&&a.every(t=>t===a[0])?a[0]:null
+   if(!row.seen){
+    row.first=unanimous(v.first);row.latest=unanimous(v.current.length?v.current:v.first)
+    row.legacyKnown=row.first!==null||row.latest!==null;row.legacyUnknown=row.latest===null
+   }
+  }
+ }
+ if(!byQuestion.size)return previous
+ const rows=[...byQuestion.values()]
+ return {...previous,right:rows.filter(x=>x.latest===true).length,attempts:rows.filter(x=>x.latest!==null).length,firstRight:rows.filter(x=>x.first===true).length,firstAttempts:rows.filter(x=>x.first!==null).length,assisted:rows.reduce((n,x)=>n+x.assisted,0),legacyUnknown:rows.filter(x=>x.legacyUnknown).length,legacyKnown:rows.filter(x=>x.legacyKnown).length}
+}
 function initSpace(){
  document.querySelectorAll('[data-pip]').forEach(b=>b.innerHTML=pet())
  befriendPip(document)
@@ -166,7 +224,7 @@ function initSpace(){
  paper98.attach(doc,x)
  examBank.attach(doc,x)
  if(x.bonus)return
- const check=()=>{
+ const check=(initial=false)=>{
  if(current!==x||!$('reader').open)return
  const ticks=[...doc.querySelectorAll(['input[data-complete]','input[data-section]','input.master-tick[data-save]'][x.m])]
  if(!ticks.length)return
@@ -174,12 +232,12 @@ function initSpace(){
  let all=q=>[...d.querySelectorAll(q)],right=0,attempts=0
  if(m===0){for(let v of Object.values(JSON.parse(ls['fml-mcq-1-'+(r+1)]||'{}')))for(let item of v.items||[])if(item.pick!=null){attempts++;right+=Number(item.pick===item.correct)}}
  if(m===1){attempts=all('.studybox .question.answered').length;right=attempts-all('.studybox .question.answered .choice.wrong').length}
- if(m===2){right=all('.quiz-item .feedback.right').length;attempts=right+all('.quiz-item .feedback.wrong').length}
- if(m===2&&r>=9){right=all('.q .right').length;attempts=right+all('.q .wrong').length}
  const key='@result'+m+'-'+r
  const prev=get(key)
- ls[key]=JSON.stringify({done:ticks.filter(t=>t.checked).length,total:ticks.length,right:attempts?right:prev.right||0,attempts:attempts||prev.attempts||0})
+ const counts={...prev,done:ticks.filter(t=>t.checked).length,total:ticks.length,right:attempts?right:prev.right||0,attempts:attempts||prev.attempts||0}
+ ls[key]=JSON.stringify(workbookResultStats(m,r,counts))
  stats57(m)
+ if(initial)return
  const full=get('full'),ok=ticks.every(t=>t.checked)
  if(ok===!!full[x.id])return
  if(ok)full[x.id]=true;else delete full[x.id]
@@ -187,6 +245,7 @@ function initSpace(){
  if(ok&&!profile.done[x.id])toggle(x.id);else render()
  $('finish').textContent=profile.done[x.id]?'Undo completion':'Mark complete'
  }
+ if(x.m===2)check(true)
  doc.addEventListener('change',()=>setTimeout(check,100))
  doc.addEventListener('click',()=>setTimeout(check,120))
  }

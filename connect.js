@@ -19,14 +19,17 @@ let pending=false,syncWarning=false,syncInvalidProfile=false,nextSyncAt=0,retry=
 async function reconcile(){
  if(pending||profileRecovery)return
  if(Date.now()<nextSyncAt)return
+ studyBackup.migrateProgress()
+ studyBackup.storageWarning()
  if(!navigator.onLine){if(typeof offlineStudy!=='undefined')offlineStudy.connection(false);$('status').textContent='Offline · your progress is saved on this device';return}
  pending=true
  let localDirty=false
  try{
- const sent=snapshot(),prior=get(marker),delta=Object.create(null)
+ const sent=snapshot(),prior=studyBackup.compactBaseline(get(marker)),delta=Object.create(null)
  if(studyBackup.damagedKeys(sent).length){profileRecovery=true;setup();$('status').textContent='Local records need recovery · sync paused';return}
  for(const k of Object.keys(prior))if(studyBackup.localOnly(k)||k===marker)delete prior[k]
  for(const k of new Set([...Object.keys(sent),...Object.keys(prior)])){
+  if(studyBackup.immutable(k)){if(Object.hasOwn(sent,k)&&prior[k]!==studyBackup.immutablePresent)delta[k]=[null,sent[k]];continue}
   if(sent[k]!==prior[k])delta[k]=[prior[k]??null,sent[k]??null]
  }
  const remote=await api('/sync',delta)
@@ -47,6 +50,7 @@ async function reconcile(){
  const inMemory=k=>(openBook&&/^(?:fml-|cv-|surrey-ethics-workbook-|ethics-study-|eth-final-|study64\/dictionary-v1\/|study-draft-)/.test(k))||(openLab&&k.startsWith('@lab44/'))
  for(const k of new Set([...Object.keys(sent),...Object.keys(remote)])){
   if(k===marker||studyBackup.localOnly(k))continue
+  if(studyBackup.immutable(k)&&Object.hasOwn(sent,k)&&!Object.hasOwn(remote,k)){delete baseline[k];continue}
   if(bad.has(k)||(ls.getItem(k)??undefined)!==sent[k]||(inMemory(k)&&remote[k]!==sent[k])){
    // Compare future edits against the value actually sent. Never copy a bad
    // remote value into the baseline, or advertise corrupt data as synced.
@@ -66,7 +70,7 @@ async function reconcile(){
  else if(studyBackup.damagedKeys(candidate).length)throw Error('Invalid combined state')
  try{
   for(const [k,v] of changes){if(v===null)ls.removeItem(k);else ls.setItem(k,v)}
-  ls[marker]=JSON.stringify(baseline)
+  ls[marker]=JSON.stringify(studyBackup.compactBaseline(baseline))
   changed=changes.length>0
   if(changed){
    if(!profile&&ls[store]){location.reload();return}
@@ -81,6 +85,7 @@ async function reconcile(){
   // Leave the previous valid dashboard usable if possible; otherwise activate
   // the protected recovery screen, without publishing any damaged records.
   try{if(profile&&$('setup').hidden)render()}catch{profileRecovery=true;setup()}
+  if(studyBackup.isQuota(err))studyBackup.storageWarning(true)
   throw Object.assign(Error('Sync records could not be applied.'),{storageRecovery:true})
  }
  if(remote._conflicts)syncWarning=true
@@ -97,6 +102,7 @@ async function reconcile(){
  finally{pending=false;if(localDirty)setTimeout(reconcile,100)}
 }
 function connections(){
+ if(!profileRecovery){studyBackup.migrateProgress();studyBackup.storageWarning()}
  if(localPC)api('/updates',{}).then(r=>{
  if(r.available)$('status').insertAdjacentHTML('afterend','<p>New Study Space version available. Save a backup and run Setup option 2.</p>')
  }).catch(()=>{})

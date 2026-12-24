@@ -15,10 +15,12 @@ const mastery2=(()=>{
  }
  function total(old){const b=base();return b?valid(b.earned)+Object.keys(ls).filter(k=>k.startsWith(prefix)).reduce((sum,k)=>sum+valid(get(k,0)?.xp),0):old}
  function award(kind,id,xp){
-  ensure();if(!profile||!Number.isFinite(xp)||xp<0)return 0
-  const k=prefix+kind+'/'+safe(id)
-  if(ls.getItem(k)!==null)return 0
-  ls.setItem(k,JSON.stringify({xp,kind,day:day()}));setTimeout(reconcile,0);return xp
+  try{
+   ensure();if(!profile||!Number.isFinite(xp)||xp<0)return 0
+   const k=prefix+kind+'/'+safe(id)
+   if(ls.getItem(k)!==null)return 0
+   ls.setItem(k,JSON.stringify({xp,kind,day:day()}));setTimeout(reconcile,0);return xp
+  }catch(err){if(!studyBackup.isQuota(err))throw err;studyBackup.storageWarning(true);return 0}
  }
  function complete(id){
   const b=ensure()
@@ -30,7 +32,7 @@ const mastery2=(()=>{
   const q=direct||{}
   const difficulty=metadata.difficulty||q.difficulty||(type==='Quiz'||type==='Recall'?'Foundation':'Applied')
   return {difficulty,canonical:metadata.canonical||key,family:metadata.family||q.family||key,source:metadata.source||type,
-   attempted:metadata.attempted!==false,verified:metadata.verified===true,selfMarked:!!metadata.selfMarked,mode:metadata.mode||'practice',seconds:Number.isFinite(metadata.seconds)?metadata.seconds:null,
+   ...(typeof metadata.objectiveId==='string'?{objectiveId:metadata.objectiveId.slice(0,200)}:{}),...(typeof metadata.objectiveLabel==='string'?{objectiveLabel:metadata.objectiveLabel.slice(0,300)}:{}),attempted:metadata.attempted!==false,verified:metadata.verified===true,selfMarked:!!metadata.selfMarked,mode:metadata.mode||'practice',seconds:Number.isFinite(metadata.seconds)?metadata.seconds:null,
    ...(metadata.source==='Workbook MCQ stable'&&typeof metadata.evidenceStem==='string'?{evidenceStem:metadata.evidenceStem.slice(0,700)}:{})}
  }
  function history(rows=get('history66',[])){
@@ -83,8 +85,8 @@ const mastery2=(()=>{
    return 'legacy-workbook-stem/'+h.m+'/'+h.r+'/'+old.stem
   }
  }
- function evidence(m,r,rows=get('history66',[]),at=day()){
-  const subset=history(rows).filter(h=>h.m===m&&h.r===r&&validEvidence(h)),latest=new Map(),verified=subset.filter(h=>h.v2&&h.attempted)
+ function evidence(m,r,rows=get('history66',[]),at=day(),alreadyMerged=false){
+  const subset=(alreadyMerged?rows:history(rows)).filter(h=>h.m===m&&h.r===r&&validEvidence(h)),latest=new Map(),verified=subset.filter(h=>h.v2&&h.attempted)
   const family=evidenceFamilies(verified)
   for(const h of verified)latest.set(family(h),h)
   const correct=[...latest.values()].filter(h=>h.ok&&!h.help&&h.verified)
@@ -96,22 +98,57 @@ const mastery2=(()=>{
   return {readiness,correct:correct.length,days:days.size,challenge,failed,due,attempts:verified.length,unassisted:verified.filter(h=>!h.help&&h.verified).length,unassistedRight:verified.filter(h=>!h.help&&h.verified&&h.ok).length}
  }
  function record(m,r,key,ok,type,help,metadata,prior){
-  ensure()
   const x=metaFor(m,r,key,type,metadata)
-  // Existing quiz history remains evidence; never reward a repeat of a previously correct, unassisted item.
-  prior=history(prior)
-  const own=prior.filter(h=>(h.canonical||h.key)===x.canonical)
+  const at=Date.now(),eventId=at+'-'+Math.random().toString(36).slice(2)
+  const item={m,r,key,ok:!!ok,type,day:day(),at,eventId,help:!!help,v2:true,...x}
+  const writes=new Map(),committed=[]
   let earned=0
-  if(ok&&!help&&x.attempted&&x.verified){
-   const lastMiss=own.filter(h=>!h.ok&&h.attempted!==false&&validEvidence(h)).at(-1)
-   const delayed=!!lastMiss&&lastMiss.day<day()&&!own.some(h=>h.ok&&!h.help&&h.day>lastMiss.day&&validEvidence(h))
-   if(delayed){const priorAward=ls.getItem(prefix+'question/'+safe(x.canonical));if(priorAward!==null){earned+=award('recovery',x.canonical,15)}else{earned+=award('question',x.canonical,15);award('recovery',x.canonical,0)}}
-   else if(!own.some(h=>h.ok&&!h.help))earned+=award('question',x.canonical,rate[x.difficulty]||5)
+  const queueAward=(kind,id,xp)=>{
+   if(!profile||!Number.isFinite(xp)||xp<0)return 0
+   const k=prefix+kind+'/'+safe(id)
+   if(ls.getItem(k)!==null||writes.has(k))return 0
+   writes.set(k,JSON.stringify({xp,kind,day:day()}));return xp
   }
-  const at=Date.now(),eventId=at+'-'+Math.random().toString(36).slice(2);const item={m,r,key,ok:!!ok,type,day:day(),at,eventId,help:!!help,v2:true,...x}
-  const after=evidence(m,r,prior.concat(item))
-  if(after.readiness==='Exam-ready')earned+=award('mastery',m+'-'+r,30)
-  const event={...item,earned};ls.setItem(eventPrefix+eventId,JSON.stringify(event));setTimeout(reconcile,0);return event
+  try{
+   ensure()
+   prior=history(prior)
+   const own=prior.filter(h=>(h.canonical||h.key)===x.canonical)
+   // Plan every XP award before writing. One immutable attempt is the
+   // canonical history; the older history66 array is retained only for legacy
+   // entries. If any write fails, roll back only this attempt's new keys.
+   if(ok&&!help&&x.attempted&&x.verified){
+    const lastMiss=own.filter(h=>!h.ok&&h.attempted!==false&&validEvidence(h)).at(-1)
+    const delayed=!!lastMiss&&lastMiss.day<day()&&!own.some(h=>h.ok&&!h.help&&h.day>lastMiss.day&&validEvidence(h))
+    if(delayed){const priorAward=ls.getItem(prefix+'question/'+safe(x.canonical));if(priorAward!==null){earned+=queueAward('recovery',x.canonical,15)}else{earned+=queueAward('question',x.canonical,15);queueAward('recovery',x.canonical,0)}}
+    else if(!own.some(h=>h.ok&&!h.help))earned+=queueAward('question',x.canonical,rate[x.difficulty]||5)
+   }
+   const after=evidence(m,r,prior.concat(item).sort((a,b)=>(a.day||'').localeCompare(b.day||'')||valid(a.at)-valid(b.at)),day(),true)
+   if(after.readiness==='Exam-ready')earned+=queueAward('mastery',m+'-'+r,30)
+   const event={...item,earned},eventKey=eventPrefix+eventId
+   ls.setItem(eventKey,JSON.stringify(event));committed.push(eventKey)
+   for(const [k,v] of writes){ls.setItem(k,v);committed.push(k)}
+   setTimeout(reconcile,0);return event
+  }catch(err){
+   for(const k of committed)ls.removeItem(k)
+   if(!studyBackup.isQuota(err))throw err
+   studyBackup.storageWarning(true)
+   return {...item,earned:0,unsaved:true}
+  }
+ }
+ function criteriaCount(q){return Math.max(1,criteria(q).filter(Boolean).slice(0,8).length)}
+ function mockSummary(items){
+  const summary={attempted:0,total:items.length,blank:0,objectiveCorrect:0,objectiveTotal:0,objectiveAvailable:0,writtenPoints:0,writtenTotal:0,writtenAvailable:0,pending:0}
+  const topics=new Map()
+  for(const x of items){
+   const attempted=!!x.pick?.trim()||!!x.paper,objective=x.opts.length>0,available=objective?1:criteriaCount(x)
+   let earned=0,known=!attempted||objective||x.logged
+   if(attempted)summary.attempted++;else summary.blank++
+   if(objective){summary.objectiveAvailable++;if(attempted){summary.objectiveTotal++;if(x.pick===x.a){summary.objectiveCorrect++;earned=1}}}
+   else{summary.writtenAvailable+=available;if(attempted&&x.logged){earned=Math.min(available,Math.max(0,valid(x.practicePoints)));summary.writtenPoints+=earned;summary.writtenTotal+=available}else if(attempted)summary.pending++}
+   if(known){const key=x.m+'-'+x.r,t=topics.get(key)||{m:x.m,r:x.r,lost:0,available:0};t.lost+=available-earned;t.available+=available;topics.set(key,t)}
+  }
+  summary.weaknesses=[...topics.values()].filter(t=>t.lost>0).sort((a,b)=>b.lost-a.lost||b.lost/b.available-a.lost/a.available||a.m-b.m||a.r-b.r)
+  return summary
  }
  function reviewMock(session){
   if(!session?.mock||!session.done)return {xp:0,message:'Complete the timed mock first.'}
@@ -121,22 +158,22 @@ const mastery2=(()=>{
   const elapsedSeconds=Number.isFinite(session.elapsedSeconds)?Math.max(0,Math.min(Math.round(session.elapsedSeconds),Math.round(mins*60))):Number.isFinite(previous?.elapsedSeconds)?previous.elapsedSeconds:null
   if(attempted.some(x=>!x.opts.length&&!x.logged))return {xp:0,message:'Review the attempted written answers first.'}
   const modules=[...new Set(items.map(x=>x.m))].sort().join('-')
-  const objective=attempted.filter(x=>x.opts.length),written=attempted.filter(x=>!x.opts.length)
-  ls.setItem('@mastery2/mock/'+(session.id||session.end),JSON.stringify({day:day(),minutes:mins,configuredMinutes:mins,elapsedSeconds,modules,attempted:attempted.length,total:items.length,objectiveCorrect:objective.filter(x=>x.pick===x.a).length,objectiveTotal:objective.length,writtenPoints:written.reduce((n,x)=>n+valid(x.practicePoints),0),writtenTotal:written.reduce((n,x)=>n+valid(x.practiceTotal),0)}));setTimeout(reconcile,0)
+  const {pending,...metrics}=mockSummary(items)
+  ls.setItem('@mastery2/mock/'+(session.id||session.end),JSON.stringify({day:day(),reviewedAt:Date.now(),minutes:mins,configuredMinutes:mins,elapsedSeconds,modules,...metrics}));setTimeout(reconcile,0)
   if(mins<20||items.length<10||attempted.length/items.length<.8)return {xp:0,message:'Review recorded. 50 XP is reserved for a mock of at least 10 questions, 20 configured minutes and 80% attempted.'}
   const xp=award('mock',day(),50)
   if(xp)return {xp,message:'Mock reviewed · +50 XP'}
   return {xp:0,message:'Mock review recorded. The qualifying mock bonus is already claimed today.'}
  }
- function rubric(host,criteria,attempted,save){
+ function rubric(host,criteria,attempted,save,options={}){
   const block=document.createElement('section');block.className='mark2';host.append(block)
   block.innerHTML='<h3>Mark your answer</h3><p>Suggested practice points, not official marks. Count equivalent valid reasoning. Award a point only if it was in your original attempt.</p>'
   const list=criteria.filter(Boolean).slice(0,8)
   if(!list.length)list.push('I used an appropriate method and explained my answer correctly.')
-  list.forEach((c,i)=>{const l=document.createElement('label');l.className='mark2row';const cb=document.createElement('input');cb.type='checkbox';l.append(cb,document.createTextNode(' '+c+' · 1 point'));block.append(l)})
+  list.forEach((c,i)=>{const l=document.createElement('label');l.className='mark2row';const cb=document.createElement('input');cb.type='checkbox';cb.checked=!!options.checks?.[i];l.append(cb,document.createTextNode(' '+c+' · 1 point'));block.append(l)})
   const checked=()=>[...block.querySelectorAll('input')].filter(x=>x.checked).length
-  const result=document.createElement('p');result.setAttribute('role','status');result.textContent='0 / '+list.length+(attempted?'':' · review only (no independent attempt)');block.append(result)
-  for(const c of block.querySelectorAll('input'))c.onchange=()=>result.textContent=checked()+' / '+list.length+' practice points'
+  const result=document.createElement('p');result.setAttribute('role','status');result.textContent=checked()+' / '+list.length+(attempted?'':' · review only (no independent attempt)');block.append(result)
+  for(const c of block.querySelectorAll('input'))c.onchange=()=>{result.textContent=checked()+' / '+list.length+' practice points';options.onChange?.([...block.querySelectorAll('input')].map(x=>x.checked))}
   const b=document.createElement('button');b.textContent='Save review';b.className='primary';block.append(b)
   b.onclick=()=>{b.disabled=true;block.querySelectorAll('input').forEach(c=>c.disabled=true);const score=checked();save(attempted&&score===list.length,score,list.length,attempted);result.textContent=score+' / '+list.length+(attempted?' · saved':' · review only, saved as assisted')}
   return block
@@ -147,21 +184,21 @@ const mastery2=(()=>{
   return [q.a?'Decision / key point — '+q.a:'',q.why?'Reasoning / justification — '+q.why:''].filter(Boolean)
  }
  function dashboard(){
-  const attemptsHistory=history().filter(validEvidence),topics=profile.modules.flatMap(m=>revisionData.summaries[m].map((_,r)=>({m,r,...evidence(m,r,attemptsHistory)})))
+  const attemptsHistory=history().filter(validEvidence),topics=profile.modules.flatMap(m=>revisionData.summaries[m].map((_,r)=>({m,r,...evidence(m,r,attemptsHistory,day(),true)})))
   const counts=['Learning','Practising','Independent','Exam-ready'].map(level=>({level,n:topics.filter(x=>x.readiness===level).length}))
   const attempts=attemptsHistory.filter(x=>x.v2&&x.attempted&&x.verified&&!x.help)
   const objective=attempts.filter(x=>!x.selfMarked),written=attempts.filter(x=>x.selfMarked)
-  const mocks=Object.keys(ls).filter(k=>k.startsWith('@mastery2/mock/')).map(k=>get(k)).sort((a,b)=>b.day.localeCompare(a.day));const mock=mocks.length,lastMock=mocks[0]
+  const mocks=Object.keys(ls).filter(k=>k.startsWith('@mastery2/mock/')).map(k=>get(k)).sort((a,b)=>b.day.localeCompare(a.day)||(b.reviewedAt||0)-(a.reviewedAt||0));const mock=mocks.length,lastMock=mocks[0]
   const covered=topics.filter(t=>profile.done[t.m+'-'+t.r]).length
   const label=(g)=>g.length?Math.round(100*g.filter(x=>x.ok).length/g.length)+'% ('+g.filter(x=>x.ok).length+'/'+g.length+')':'Not yet measured'
-  const box=panel('Exam readiness','<p>XP is motivation, not a predicted grade. Mastery is measured by distinct independent questions and delayed review.</p><div class="readiness2"><article><small>Workbook coverage</small><h3>'+covered+'/'+topics.length+'</h3><p>Marked complete</p></article><article><small>Independent objective accuracy</small><h3>'+esc(label(objective))+'</h3><p>New scored attempts</p></article><article><small>Independent self-marked practice</small><h3>'+esc(label(written))+'</h3><p>Separate from objective results</p></article><article><small>Reviewed timed mocks</small><h3>'+mock+'</h3><p>'+ (lastMock?esc(lastMock.day+' · '+(Number.isFinite(lastMock.elapsedSeconds)?Math.floor(lastMock.elapsedSeconds/60)+' min '+lastMock.elapsedSeconds%60+' sec used / '+(lastMock.configuredMinutes??lastMock.minutes)+' min allowed':lastMock.minutes+' min allowed · elapsed not recorded')+' · '+lastMock.attempted+'/'+lastMock.total+' attempted · MCQ '+lastMock.objectiveCorrect+'/'+lastMock.objectiveTotal+' · self-marked points '+lastMock.writtenPoints+'/'+lastMock.writtenTotal):'Not yet measured')+'</p></article></div><div class="bar53">'+counts.map(c=>'<span class="badge2">'+c.level+' · '+c.n+'</span>').join('')+'</div><p>Exam-ready: independent success on at least two distinct families across two days, including a challenge, with no currently failed family. This is practice readiness, not official grading.</p><div id=ready2></div><button id=learnFromReady class=primary>Start recommended learning pathway</button>')
+  const box=panel('Exam readiness','<p>XP is motivation, not a predicted grade. Mastery is measured by distinct independent questions and delayed review.</p><div class="readiness2"><article><small>Workbook coverage</small><h3>'+covered+'/'+topics.length+'</h3><p>Marked complete</p></article><article><small>Independent objective accuracy</small><h3>'+esc(label(objective))+'</h3><p>New scored attempts</p></article><article><small>Independent self-marked practice</small><h3>'+esc(label(written))+'</h3><p>Separate from objective results</p></article><article><small>Reviewed timed mocks</small><h3>'+mock+'</h3><p>'+ (lastMock?esc(lastMock.day+' · '+(Number.isFinite(lastMock.elapsedSeconds)?Math.floor(lastMock.elapsedSeconds/60)+' min '+lastMock.elapsedSeconds%60+' sec used / '+(lastMock.configuredMinutes??lastMock.minutes)+' min allowed':lastMock.minutes+' min allowed · elapsed not recorded')+' · '+lastMock.attempted+'/'+lastMock.total+' attempted · MCQ '+lastMock.objectiveCorrect+'/'+(lastMock.objectiveAvailable??lastMock.objectiveTotal)+(lastMock.objectiveAvailable==null?' attempted (older record)':' available')+' · self-marked points '+lastMock.writtenPoints+'/'+(lastMock.writtenAvailable??lastMock.writtenTotal)+(lastMock.writtenAvailable==null?' attempted':' available')+(lastMock.blank==null?'':' · '+lastMock.blank+' blank')+(lastMock.weaknesses?.length?' · Revisit '+lastMock.weaknesses.slice(0,2).map(t=>names[t.m]+' '+weekName(t.m,t.r)).join(', '):'')):'Not yet measured')+'</p></article></div><div class="bar53">'+counts.map(c=>'<span class="badge2">'+c.level+' · '+c.n+'</span>').join('')+'</div><p>Exam-ready: independent success on at least two distinct families across two days, including a challenge, with no currently failed family. This is practice readiness, not official grading.</p><div id=ready2></div><button id=learnFromReady class=primary>Start recommended learning pathway</button>')
   const host=$('ready2')
   topics.sort((a,b)=>Number(b.failed)-Number(a.failed)||Number(b.due)-Number(a.due)||a.m-b.m||a.r-b.r).forEach(x=>{
    const b=document.createElement('button');b.className='topic62';b.textContent=names[x.m]+' · '+weekName(x.m,x.r)+' · '+x.readiness+(x.due?' · review due':'')+' · '+x.correct+' independent families';b.onclick=()=>learningPath2.open(x.m,x.r);host.append(b)
   })
   $('learnFromReady').onclick=()=>learningPath2.open()
  }
- return {base,ensure,total,award,complete,metaFor,record,evidence,history,validEvidence,reviewMock,rubric,criteria,dashboard,rate}
+ return {base,ensure,total,award,complete,metaFor,record,evidence,history,validEvidence,reviewMock,rubric,criteria,criteriaCount,mockSummary,dashboard,rate}
 })()
 
 /* Compact subject-specific teaching bridges. Reuse the reviewed summaries and paper solutions;
@@ -217,7 +254,8 @@ const learningPath2=(()=>{
  const rank={Foundation:0,Applied:1,Challenge:2}
  let s=null
  function chooseDefault(){
-  const all=profile.modules.flatMap(m=>revisionData.summaries[m].map((_,r)=>({m,r,...mastery2.evidence(m,r)})))
+  const history=mastery2.history().filter(mastery2.validEvidence),today=iso(new Date())
+  const all=profile.modules.flatMap(m=>revisionData.summaries[m].map((_,r)=>({m,r,...mastery2.evidence(m,r,history,today,true)})))
   return all.sort((a,b)=>Number(b.failed)-Number(a.failed)||Number(b.due)-Number(a.due)||Number(!!profile.done[b.m+'-'+b.r])-Number(!!profile.done[a.m+'-'+a.r])||['Learning','Practising','Independent','Exam-ready'].indexOf(a.readiness)-['Learning','Practising','Independent','Exam-ready'].indexOf(b.readiness)||a.m-b.m||a.r-b.r)[0]
  }
  function open(m,r){

@@ -1,0 +1,22 @@
+/* Standalone regression tests: no profile, network, browser, or tutor. */
+const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm'),assert=require('node:assert/strict')
+const root=path.resolve(__dirname,'..'),read=f=>fs.readFileSync(path.join(root,f),'utf8')
+const calc=vm.createContext({})
+vm.runInContext('let degrees=true,ans=0'+read('study97.js').split('let degrees=true,ans=0')[1].split('const dock=')[0]+';globalThis.calc=calculate',calc)
+assert.equal(calc.calc('sdsample(1,2,3)'),1)
+assert(Math.abs(calc.calc('sd(1,2,3)')-Math.sqrt(2/3))<1e-12)
+assert.throws(()=>calc.calc('sdsample(5)'))
+assert.equal(calc.calc('sdsample(4,4)'),0)
+const c=vm.createContext({})
+vm.runInContext(read('mastery-learning.js').split('/* Compact subject-specific teaching bridges')[0]+';globalThis.mastery=mastery2;',c)
+const obj={m:0,r:0,opts:['a','b'],a:'a',why:'Reason.'},written={m:1,r:2,opts:[],a:'Answer',why:'Reason.',steps:['Step one','Step two','Check']};
+const items=[{...obj,pick:'a'},obj,{...obj,pick:'b'},{...written,pick:'Attempt',logged:true,practicePoints:1,practiceTotal:3},written]
+const s=c.mastery.mockSummary(items)
+assert.equal(s.objectiveCorrect,1);assert.equal(s.objectiveTotal,2);assert.equal(s.objectiveAvailable,3)
+assert.equal(s.writtenPoints,1);assert.equal(s.writtenTotal,3);assert.equal(s.writtenAvailable,6)
+assert.equal(s.attempted,3);assert.equal(s.blank,2);assert.equal(s.pending,0)
+assert.equal(s.weaknesses[0].lost,5);assert.equal(s.weaknesses[0].available,6)
+assert.equal(c.mastery.mockSummary([{...written,pick:'Attempt'}]).pending,1)
+assert.equal(c.mastery.mockSummary([{...written,logged:true,practicePoints:3}]).writtenPoints,0)
+assert.equal(c.mastery.criteriaCount({...written,steps:Array(10).fill('Step')}),8)
+console.log('Revision metrics: four SD checks and 14 mock score / blank / rubric checks passed.')
