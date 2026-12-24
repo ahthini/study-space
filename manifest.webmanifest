@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Study Space",
+  "short_name": "Study Space",
+  "description": "Private offline revision and local study progress",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#131426",
+  "theme_color": "#131426",
+  "icons": [
+    {"src": "/pip-touch.png", "sizes": "180x180", "type": "image/png", "purpose": "any"},
+    {"src": "/pip-icon.png", "sizes": "64x64", "type": "image/png", "purpose": "any"}
+  ]
+}

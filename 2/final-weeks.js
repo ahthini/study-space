@@ -25,26 +25,30 @@ function questions(holder,items,i){
  holder.append(score)
  const update=()=>{
   const correct=items.filter((_,j)=>localStorage[prefix+j]==='10').length
-  score.textContent=correct+' / '+items.length+' correct first time · 10 XP each · '+value+' XP for a perfect round'
+  score.textContent=correct+' / '+items.length+' correct first time · independent foundation answers can earn 5 XP in Study Space'
   return correct===items.length
  }
  update()
- items.forEach(([prompt,a,b,why],j)=>{
+ items.forEach(([prompt,a,b,why,third],j)=>{
   const row=document.createElement('div');row.className='q';row.dataset.cue=prompt;row.dataset.solution=a+' — '+why
   const key=prefix+j
   row.innerHTML='<p><b>'+(j+1)+'.</b> '+prompt+'</p>'
   const feedback=document.createElement('output')
-  for(const answer of ((i+j+w)%3===0?[a,b]:[b,a])){
+  const answers=[a,b,...(third?[third]:[])]
+  for(let k=answers.length-1;k>0;k--){const l=Math.floor(Math.random()*(k+1));[answers[k],answers[l]]=[answers[l],answers[k]]}
+  for(const answer of answers){
    const btn=document.createElement('button')
    btn.textContent=answer
    btn.onclick=()=>{
     const ok=answer===a,fresh=localStorage.getItem(key)===null
-    if(fresh)localStorage[key]=ok?'10':'0'
-    let gain=fresh&&ok?10:0
+    const grade={module:2,week:w,identity:'lesson/'+i+'/item/'+j,ok,helped:false,choice:answer,legacyCorrect:localStorage.getItem(key)==='10'}
+    row.dispatchEvent(new CustomEvent('study-space-workbook-graded',{bubbles:true,detail:grade}))
+    if(fresh)localStorage[key]=ok&&!grade.helped?'10':'0'
+    let gain=fresh&&ok&&!grade.helped?10:0
     if(update()&&fresh&&!localStorage[prefix+'bonus']){localStorage[prefix+'bonus']=String(value);gain+=value}
     row.querySelectorAll('button').forEach(t=>t.className='')
     btn.className=ok?'right':'wrong'
-    feedback.textContent=(ok?'Correct. ':'Try again. ')+why+(gain?' +'+gain+' XP':'')
+    feedback.textContent=(ok?'Correct. ':'Try again. ')+why
    }
    row.append(btn)
   }

@@ -158,7 +158,7 @@ function calendarFile(){
  link.download='Study Space.ics';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),5000)
 }
 function uploadPaper(){
- panel('Private PDF',`<p>Only upload a paper you may use. It stays on your computer and is available to your paired devices. Back up the original separately. Maximum 8 MB.</p>
+ panel('Private PDF',`<p>Only upload a paper you may use. It stays on your computer and is available to your paired devices. Full Study Space backups can include your imported PDFs (up to 32 MB total). Keep originals separately for extra safety. Maximum 8 MB per file.</p>
  <form id=upload53><select id=module53 aria-label="Module">${profile.modules.map(m=>'<option value="'+m+'">'+names[m]+'</option>').join('')}</select><input id=pdf53 type=file accept="application/pdf" required><button>Upload and schedule</button><p id=uploadError role=status></p></form>`)
  $('upload53').onsubmit=async e=>{
   e.preventDefault()

@@ -72,10 +72,12 @@ with sync_playwright() as pw:
     assert page.locator('.choice53').count()==0
     page.select_option('#subject53','-1')
     page.locator('.choice53').first.click()
-    assert page.locator('.yes67,.no67').count()==1
+    assert page.locator('.yes67').count()==1
+    assert page.locator('.no67').count()<=1
     page.click('#revision [data-close]')
     for i in range(3):
-        page.locator(f'[data-open="{i}-0"]').first.click()
+        page.locator(f'#library55 details[data-m="{i}"] summary').click()
+        page.locator(f'#library55 [data-open="{i}-0"]').first.click()
         page.frame_locator('iframe').first.locator('.rail64').first.wait_for(state='attached')
         page.click('#back')
     wait(lambda:(home/'state.json').exists() and b'Tini' in (home/'state.json').read_bytes())

@@ -90,7 +90,7 @@ def install(src=ROOT):
         for name in ('0','1','2','vendor'):
             shutil.copytree(src/name,stage/name,ignore=shutil.ignore_patterns('__pycache__','.DS_Store'))
         for f in src.iterdir():
-            if f.name in ('pip-icon.png','pip-touch.png','Pip.icns','Pip.ico') or f.suffix in ('.swift','.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
+            if f.name in ('pip-icon.png','pip-touch.png','Pip.icns','Pip.ico','manifest.webmanifest') or f.suffix in ('.swift','.js','.css','.html','.py','.md','.command','.bat'):shutil.copy2(f,stage/f.name)
         for f in ('start.py','manage.py','index.html','app.js'):assert (stage/f).is_file()
         if (src/'.git').is_dir() and shutil.which('git'):
             rev=subprocess.check_output(['git','rev-parse','HEAD'],cwd=src,text=True).strip()

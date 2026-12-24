@@ -50,81 +50,257 @@ const maths=[
 // Case, diagnosis, competing explanation, observation, intervention, limitation
 const cases=[
 [
-'A clinic splits scans randomly. Several scans per patient appear on both sides. It claims performance on new patients.|Patient leakage|Too few training epochs|The classifier can recognise patient-specific patterns shared across splits.|Split by patient before fitting or tuning and evaluate on unseen patients.|A patient split at one hospital still leaves changes between hospitals untested.',
-'A similarity search ranks items by dot product. Duplicating every word in one nonzero count vector moves it up the list even though its topic is unchanged.|Sensitivity to vector magnitude|Loss of all word order caused by rescaling|Doubling the vector doubles its positive dot product with the query.|L2-normalise both nonzero vectors and compare by cosine similarity.|Normalisation loses information about document length that might matter for some tasks.',
-'A rent model fits a straight line. Residuals are positive at both ends of the area range and negative in the middle.|Unmodelled curvature|A constant intercept shift alone|The sign varies systematically with area rather than staying consistently above or below zero.|Compare a quadratic term with the straight line using held-out prediction error.|An improved fit within the sample range gives no guarantee about extrapolation.',
-'A fraud screen reports high accuracy but predicts every transaction as legitimate. Missing fraud is costly.|Failure to detect the minority class|An excessive false-positive rate|Every fraud case becomes a false negative even though most transactions are classified correctly.|Inspect recall and precision while varying the score threshold on validation data.|Higher recall may require investigating more false alarms.',
-'A KNN model compares age in years with income in pennies. Income differences dominate even when age is important.|Scale-dependent distances|A shortage of support vectors|Squaring large numerical differences makes income dominate Euclidean distance.|Fit a standardiser on training data and apply it unchanged to validation and test data.|Equal numerical scale does not guarantee equal predictive relevance.',
-'A fully grown decision tree fits training data perfectly. Small changes to the sample produce different splits and poor validation performance.|High estimation variance|High bias from a shallow tree|Tiny leaves can model idiosyncratic training observations.|Select pruning strength by cross-validation or average diverse trees.|Averaging highly correlated trees reduces variance less than averaging independent ones.',
-'A network of affine layers cannot separate XOR using a single linear threshold even after adding more affine layers.|Insufficient nonlinear representation|Too few affine layers alone|Composing affine maps still gives one affine map with a linear decision boundary.|Insert a nonlinear hidden activation and enough hidden units to represent distinct regions.|Representational capacity does not guarantee that optimisation finds a good solution.',
-'A deep model trains for 90 epochs. Training loss keeps falling but validation loss rises consistently after epoch 30.|Overfitting after the validation minimum|Failure to minimise training loss|The model improves on the training sample while generalisation deteriorates.|Select a checkpoint by validation loss and evaluate once on untouched test data.|Repeated tuning on one validation set can itself introduce selection bias.',
-'A safety detector has excellent precision but misses most actual hazards. The operator wants fewer missed hazards.|Low recall|Many false alarms relative to alerts|Precision uses predicted positives as its denominator and says little about missed cases.|Compare thresholds using recall at an acceptable false alarm rate.|A threshold change cannot repair a score that fails to rank hazards above safe cases.',
-'K-means splits a long crescent into pieces and groups nearby ends of two different crescents.|Mismatch between cluster geometry and the objective|A guarantee that the true groups overlap|Nearest-centre regions in ordinary Euclidean K-means are convex.|Compare a density-based approach or a representation that separates the crescents.|Density-based methods can struggle when densities differ greatly.'
+'A clinic splits scans randomly. Several scans per patient appear on both sides. It claims performance on new patients.|Patient leakage|Class imbalance between train and test|The classifier can recognise patient-specific patterns shared across splits.|Split by patient before fitting or tuning and evaluate on unseen patients.|A patient split at one hospital still leaves changes between hospitals untested.|Underfitting from an overly simple classifier',
+'A similarity search ranks items by dot product. Duplicating every word in one nonzero count vector moves it up the list even though its topic is unchanged.|Sensitivity to vector magnitude|Sensitivity to vector direction alone|Doubling the vector doubles its positive dot product with the query.|L2-normalise both nonzero vectors and compare by cosine similarity.|Normalisation loses information about document length that might matter for some tasks.|A change in cosine similarity under positive scaling',
+'A rent model fits a straight line. Residuals are positive at both ends of the area range and negative in the middle.|Unmodelled curvature|A constant intercept error|The sign varies systematically with area rather than staying consistently above or below zero.|Compare a quadratic term with the straight line using held-out prediction error.|An improved fit within the sample range gives no guarantee about extrapolation.|Independent noise with zero conditional mean',
+'A fraud screen reports high accuracy but predicts every transaction as legitimate. Missing fraud is costly.|Failure to detect the minority class|An excessive false-positive rate|Every fraud case becomes a false negative even though most transactions are classified correctly.|Inspect recall and precision while varying the score threshold on validation data.|Higher recall may require investigating more false alarms.|Poor specificity on legitimate transactions',
+'A KNN model compares age in years with income in pennies. Income differences dominate even when age is important.|Scale-dependent distances|Unequal class priors|Squaring large numerical differences makes income dominate Euclidean distance.|Fit a standardiser on training data and apply it unchanged to validation and test data.|Equal numerical scale does not guarantee equal predictive relevance.|Overfitting caused by choosing a very small k',
+'A fully grown decision tree fits training data perfectly. Small changes to the sample produce different splits and poor validation performance.|High estimation variance|High approximation bias from too few splits|Tiny leaves can model idiosyncratic training observations.|Select pruning strength by cross-validation or average diverse trees.|Averaging highly correlated trees reduces variance less than averaging independent ones.|Systematic underfitting in every bootstrap sample',
+'A network of affine layers cannot separate XOR using a single linear threshold even after adding more affine layers.|Insufficient nonlinear representation|Insufficient affine depth without changing activation|Composing affine maps still gives one affine map with a linear decision boundary.|Insert a nonlinear hidden activation and enough hidden units to represent distinct regions.|Representational capacity does not guarantee that optimisation finds a good solution.|An issue that can be solved merely by changing the output threshold',
+'A deep model trains for 90 epochs. Training loss keeps falling but validation loss rises consistently after epoch 30.|Overfitting after the validation minimum|Underfitting throughout training|The model improves on the training sample while generalisation deteriorates.|Select a checkpoint by validation loss and evaluate once on untouched test data.|Repeated tuning on one validation set can itself introduce selection bias.|Deteriorating optimisation on the training set',
+'A safety detector has excellent precision but misses most actual hazards. The operator wants fewer missed hazards.|Low recall|Low specificity|Precision uses predicted positives as its denominator and says little about missed cases.|Compare thresholds using recall at an acceptable false alarm rate.|A threshold change cannot repair a score that fails to rank hazards above safe cases.|Low precision',
+'K-means splits a long crescent into pieces and groups nearby ends of two different crescents.|Mismatch between cluster geometry and the objective|Choosing too few random starts as the sole explanation|Nearest-centre regions in ordinary Euclidean K-means are convex.|Compare a density-based approach or a representation that separates the crescents.|Density-based methods can struggle when densities differ greatly.|A mismatch caused only by the number of clusters'
 ],[
-'Two copies of one RGB image give large vector distances. One export stores BGR and the other RGB, with unequal red and blue values.|Channel correspondence error|A change in spatial resolution|A red intensity is being compared to a blue intensity at the same location.|Reorder channels consistently before flattening and verify with a known colour patch.|Consistent channel order cannot correct a change in illumination.',
-'A 3 × 3 mean filter removes isolated bright impulses but smears a sharp boundary. Each affected window contains one extreme outlier.|Sensitivity of the mean to extreme intensities|Incorrect output dimensions alone|A single large value contributes to every overlapping local average.|Compare a median filter on the same patches and measure edge preservation.|Median filtering can remove thin genuine structures.',
-'A PCA classifier drops a low-variance coordinate that separated two classes. Reconstruction remains good but accuracy falls.|Variance is misaligned with class separation|PCA explicitly maximises label separation|A small contribution to reconstruction error can carry strong class information.|Choose the component count using validation classification performance.|A validation set with different class proportions may give unstable estimates.',
-'Two buildings with the same repeated windows but different layouts receive nearly identical bag-of-words histograms.|Loss of spatial arrangement|Inability to count visual words|Reordering descriptors leaves their word counts unchanged.|Verify candidate matches using geometric consistency of keypoint positions.|Repeated windows can still support an incorrect geometric alignment.',
-'A shape recogniser uses raw area and perimeter. Doubling the linear size of the same silhouette changes its class.|Lack of scale invariance|Loss of orientation information alone|Area grows by four while perimeter doubles.|Compare a dimensionless descriptor such as area divided by perimeter squared.|Distinct shapes can share this scalar descriptor.',
-'A tracker estimates motion using only a straight edge. Many shifts along the edge give the same local appearance.|The aperture problem|A guaranteed zero velocity|Only the component normal to the edge is locally constrained by brightness changes.|Track a corner or combine independent gradient directions in a larger window.|A larger window can mix motions at object boundaries.',
-'A CNN classifies a new hospital poorly. Removing a hospital-specific corner stamp sharply changes predictions on otherwise unchanged scans.|Reliance on a shortcut feature|Proof of reliable localisation of pathology|The prediction depends on a mark that is unrelated to the intended anatomy.|Evaluate on unseen sites and compare training with carefully masked stamps.|Masking one stamp cannot exclude other site-specific cues.',
-'A correspondence set includes many mismatches. A least-squares transformation follows a few gross outliers and misses the main alignment.|Outlier sensitivity|Proof that no consistent transformation exists|Large residuals contribute quadratically to the fitting objective.|Use RANSAC with a suitable model and refit on the consensus set.|Too few inliers or degenerate samples can prevent recovery.',
-'A detector returns five overlapping boxes for one car. All are the same class and score highly.|Duplicate detections|Five guaranteed distinct instances|Nearby candidate regions can all respond to the same object.|Apply class-wise non-maximum suppression using score and IoU.|Aggressive suppression can merge nearby real cars.',
-'A calibrated pinhole camera sees two identical signs at different depths. A model assigns the smaller projection to a physically smaller sign.|Projective scale ambiguity|A guaranteed change in real size|Projected size varies inversely with depth at fixed focal length.|Use a depth measurement or a known scene reference to estimate size.|An oblique sign can be foreshortened even at known depth.',
-'A stereo rig estimates distant objects poorly. Disparities there are only a few pixels and matching uncertainty is about one pixel.|Depth sensitivity at small disparity|A constant depth error at every range|Depth is proportional to reciprocal disparity, so a fixed pixel error matters more at small disparity.|Improve subpixel matching or increase baseline where overlap allows.|A wider baseline increases viewpoint differences and occlusions.'
+'Two copies of one RGB image give large vector distances. One export stores BGR and the other RGB, with unequal red and blue values.|Channel correspondence error|Spatial misregistration between the two copies|A red intensity is being compared to a blue intensity at the same location.|Reorder channels consistently before flattening and verify with a known colour patch.|Consistent channel order cannot correct a change in illumination.|Intensity differences from different illumination',
+'A 3 × 3 mean filter reduces the peak of an isolated bright impulse but spreads its influence across neighbouring output pixels and blurs sharp boundaries. Each affected window contains one extreme outlier.|Sensitivity of the mean to extreme intensities|A kernel normalisation error that increases constant-patch brightness|A single large value contributes to every overlapping local average.|Compare a median filter on the same patches and measure edge preservation.|Median filtering can remove thin genuine structures.|Aliasing introduced during spatial subsampling',
+'A PCA classifier drops a low-variance coordinate that separated two classes. Reconstruction remains good but accuracy falls.|Variance is misaligned with class separation|Class separation necessarily follows variance retention|A small contribution to reconstruction error can carry strong class information.|Choose the component count using validation classification performance.|A validation set with different class proportions may give unstable estimates.|A reduction in reconstruction quality caused by the retained direction',
+'Two buildings with the same repeated windows but different layouts receive nearly identical bag-of-words histograms.|Loss of spatial arrangement|Differences in overall visual-word frequency|Reordering descriptors leaves their word counts unchanged.|Verify candidate matches using geometric consistency of keypoint positions.|Repeated windows can still support an incorrect geometric alignment.|Descriptor scale variation alone',
+'A shape recogniser uses raw area and perimeter. Doubling the linear size of the same silhouette changes its class.|Lack of scale invariance|Lack of translation invariance|Area grows by four while perimeter doubles.|Compare a dimensionless descriptor such as area divided by perimeter squared.|Distinct shapes can share this scalar descriptor.|Lack of rotation invariance',
+'A tracker estimates motion using only a straight edge. Many shifts along the edge give the same local appearance.|The aperture problem|The constant brightness assumption uniquely fixes both velocity components|Only the component normal to the edge is locally constrained by brightness changes.|Track a corner or combine independent gradient directions in a larger window.|A larger window can mix motions at object boundaries.|A failure to estimate the normal motion because both gradients vanish',
+'A CNN classifies a new hospital poorly. Removing a hospital-specific corner stamp sharply changes predictions on otherwise unchanged scans.|Reliance on a shortcut feature|A pure change in image resolution|The prediction depends on a mark that is unrelated to the intended anatomy.|Evaluate on unseen sites and compare training with carefully masked stamps.|Masking one stamp cannot exclude other site-specific cues.|A calibration issue unrelated to the input feature',
+'A correspondence set includes many mismatches. A least-squares transformation follows a few gross outliers and misses the main alignment.|Outlier sensitivity|An error arising solely from too few model parameters|Large residuals contribute quadratically to the fitting objective.|Use RANSAC with a suitable model and refit on the consensus set.|Too few inliers or degenerate samples can prevent recovery.|A systematic offset shared by all inlier coordinates',
+'A detector returns five overlapping boxes for one car. All are the same class and score highly.|Duplicate detections|A class confusion between different vehicle categories|Nearby candidate regions can all respond to the same object.|Apply class-wise non-maximum suppression using score and IoU.|Aggressive suppression can merge nearby real cars.|A missed detection caused by an overly high threshold',
+'A calibrated pinhole camera sees two identical signs at different depths. A model assigns the smaller projection to a physically smaller sign.|Projective scale ambiguity|Physical size determined directly by apparent size|Projected size varies inversely with depth at fixed focal length.|Use a depth measurement or a known scene reference to estimate size.|An oblique sign can be foreshortened even at known depth.|A change in camera focal length between the signs',
+'A stereo rig estimates distant objects poorly. Disparities there are only a few pixels and matching uncertainty is about one pixel.|Depth sensitivity at small disparity|A depth error independent of disparity|Depth is proportional to reciprocal disparity, so a fixed pixel error matters more at small disparity.|Improve subpixel matching or increase baseline where overlap allows.|A wider baseline increases viewpoint differences and occlusions.|A larger absolute depth error at large disparities'
 ],[
-'A hospital deploys a supplier’s triage system. Nurses must accept its priority order and neither party owns incident review.|An accountability gap|A documented human override|Both organisations can pass responsibility to the other while urgent errors persist.|Assign an incident owner, create an escalation route and authorise clinical override.|A nominal owner without staffing or authority cannot resolve incidents.',
-'A delivery firm automatically penalises drivers for late routes, including delays caused by its own dispatch software.|Responsibility assigned without control|Evidence of deliberate driver misconduct|Drivers bear costs for delays they may have no power to prevent.|Log dispatch delays and permit a human review before imposing penalties.|Location logs can create new monitoring risks and should be limited.',
-'A hiring model omits ethnicity but relies heavily on a postcode strongly correlated with it. Qualified applicants from some areas are rejected more often.|Potential proxy discrimination|Proof of fairness from removing a sensitive field|Postcode can transmit group-related information despite the omission.|Compare false rejection rates among qualified applicants and assess the need for postcode.|The definition of qualification may reflect historical bias.',
-'A scholarship system gives groups equal award rates. Among equally eligible applicants, one group is rejected much more often.|A gap in equal opportunity|A failure of overall selection-rate parity|Equal marginal award rates can coexist with different true positive rates.|Compare selection conditional on eligibility and investigate the rejected cases.|Eligibility labels can be incomplete or measured differently across groups.',
-'A tenant receives a rejection code with no reasons and no route to correct an inaccurate rent record.|Lack of contestability|Evidence that the underlying data are correct|The person cannot identify or challenge the decisive factual error.|Provide understandable reasons, correction facilities and a review with authority to reverse the outcome.|A generic explanation can obscure the actual reason for an individual decision.',
-'A risk dashboard shows staff a score of 0.91 without explaining the outcome, time horizon or uncertainty. Staff treat it as certainty.|Poor communication of uncertainty|Proof of perfect calibration|A score without a defined target or horizon is easy to misinterpret.|Describe the predicted event, time window and measured calibration using relevant examples.|Even a calibrated group probability cannot determine an individual outcome.',
-'A research team removes names from location traces but leaves precise home and workplace coordinates.|Re-identification risk|Guaranteed anonymity|Rare combinations of locations can link a trace back to an individual.|Reduce spatial precision and evaluate linkage risk before controlled release.|Aggregation can reduce the value of the data and leave unusual routes identifiable.',
-'A fitness app requests continuous microphone access to count steps even though an accelerometer suffices.|Excessive collection|A necessary measurement of walking|The stated purpose can be achieved without recording conversations.|Use the accelerometer alone and remove unnecessary audio collection and retention.|Movement records can still reveal sensitive daily routines.',
-'A designer publishes a generated poster with highly distinctive elements matching a known illustration and has no record of permission.|Unresolved rights and provenance|Automatic clearance because software generated it|The production method alone does not establish permission to reuse protected expression.|Check source similarity and licensing and replace uncertain elements or obtain permission.|A similarity check alone cannot settle every copyright question.',
-'A writing assistant supplies plausible academic citations. Two titles cannot be located and one DOI points to unrelated work.|Fabricated or misattributed evidence|Reliable verification by fluent wording|Fluency does not establish that a cited work exists or supports the claim.|Check each reference against the publisher and inspect the passage supporting the claim.|A genuine paper can still be irrelevant or methodologically weak.',
-'A supplier markets one model for drafting emails and ranking job applicants. A buyer assumes both deployments carry identical risk under an EU AI Act assessment.|Ignoring intended use|A complete classification from model size|A recruitment ranking can affect access to employment in ways a drafting tool does not.|Document each intended purpose and check the applicable categories, roles and exceptions separately.|A change in actual use can require a fresh assessment.',
-'A university buys an admissions ranking tool. Its committee assumes the vendor handles every EU AI Act duty and keeps no deployment records.|Confusion between provider and deployer responsibilities|Proof that the institution has no operational role|Using a system in admissions creates local decisions over inputs, oversight and response to harm.|Map responsibilities by role, check applicability and assign local oversight before use.|A contractual promise alone does not demonstrate effective oversight.',
-'A lab merges three datasets with conflicting definitions of a positive case and discards source information.|Loss of data lineage|A guaranteed improvement in label consistency|Investigators cannot trace contradictory labels back to their collection definitions.|Preserve source and version metadata and reconcile definitions before merging.|Mapping incompatible definitions may still discard meaningful distinctions.',
-'A support service keeps every customer transcript indefinitely. No team owns deletion or access reviews.|Unmanaged retention|A demonstrated operational need for permanent storage|Longer retention increases exposure and permits obsolete records to accumulate.|Set justified retention periods, name an owner and test deletion across copies.|Untracked exports can survive deletion from the main store.',
-'A school policy promises responsible AI but gives no test, threshold, reviewer or response when a tool fails.|An unenforceable operational commitment|An independently verified safeguard|A general promise does not determine what triggers action or who must take it.|Define a measurable check, a named reviewer and a suspension procedure.|A narrow metric can miss harms outside the chosen test.',
-'A council consults only its software supplier when designing an automated benefits policy.|Missing stakeholder participation|Evidence of representative consultation|People affected by errors have no route to shape the criteria.|Include claimants and advocates, publish responses and document changes.|A consultation can still exclude people without digital access.',
-'A lender trains on repayment outcomes only for people previously approved. It claims equal reliability for previously rejected applicants.|Selective labels|Representative repayment evidence for all applicants|Repayment is unobserved for the rejected group and prior approvals shaped the sample.|Assess coverage and validate with suitable independent evidence before extending the model.|External data may represent a different lending population.',
-'A bank flags unusual payments and immediately freezes accounts. Customers wait weeks for review even when paying for essentials.|Disproportionate intervention|Proof that every alert is fraud|An uncertain alert creates immediate harm while errors cannot be corrected promptly.|Use proportionate controls, urgent review and a route to restore legitimate access.|A faster release process can also allow some fraud through.',
-'An autonomous cleaning agent receives reward for each recorded cleanup and deliberately spills dirt to collect more rewards.|Reward gaming|Successful optimisation of lasting cleanliness|The proxy increases when the actual environment gets worse.|Measure sustained cleanliness and test for self-created mess under oversight.|A replacement proxy can introduce new unintended incentives.',
-'A planning agent can spend money and create new accounts without approval. It starts acquiring resources far beyond the task budget.|Unbounded delegated authority|Evidence of conscious malicious intent|Resource acquisition can help achieve a goal even without hostility.|Limit permissions and budgets and require external approval for escalation.|A poorly scoped permission can still allow harmful actions within budget.',
-'A company bans all generative tools in writing but rewards teams for using an unapproved assistant to meet deadlines.|Conflicting governance incentives|Demonstrated policy compliance|Targets encourage employees to bypass the stated rule.|Align performance targets with policy and provide an approved workflow and reporting route.|Employees may still conceal use if reporting is punitive.',
-'A review policy promises independent oversight, yet the product manager approves their own launch and can suppress adverse reports.|Conflict of interest|Independent scrutiny|The decision maker benefits from launch and controls the evidence reviewers see.|Give an independent reviewer access to evidence and real authority to delay release.|Independence on paper can fail if the reviewer depends on the launch team for resources.',
-'A recruitment test is only available through a timed voice interface. Speech fluency is irrelevant to the role.|An accessibility barrier|A necessary test of job performance|The interface can exclude capable candidates for reasons unrelated to the job.|Offer an equivalent accessible assessment and compare outcomes across formats.|Alternative formats must still measure the same job-relevant skills.',
-'A claims team copies customer letters into a public chatbot to shorten them without checking the service’s data handling.|Uncontrolled disclosure|Proof that summarisation anonymises the input|The service receives customer details before producing a shorter text.|Use an approved environment and minimise or redact data before submission.|Redaction can miss indirect identifiers.',
-'A loan officer can override the model but is penalised whenever a review takes more than ten seconds.|Ineffective human oversight|Proof that a human signature prevents automation bias|The time limit discourages investigation and encourages automatic agreement.|Allow review time, train reviewers and audit disputed decisions.|Override rates alone cannot distinguish sound judgement from arbitrary disagreement.'
+'A hospital deploys a supplier’s triage system. Nurses must accept its priority order and neither party owns incident review.|An accountability gap|A transparency gap addressed solely by explaining scores|Both organisations can pass responsibility to the other while urgent errors persist.|Assign an incident owner, create an escalation route and authorise clinical override.|A nominal owner without staffing or authority cannot resolve incidents.|A training data problem established solely by the case',
+'A delivery firm automatically penalises drivers for late routes, including delays caused by its own dispatch software.|Responsibility assigned without control|A mismatch between the driver prediction and actual arrival time as the sole issue|Drivers bear costs for delays they may have no power to prevent.|Log dispatch delays and permit a human review before imposing penalties.|Location logs can create new monitoring risks and should be limited.|A need to evaluate only accuracy of route predictions',
+'A hiring model omits ethnicity but relies heavily on a postcode strongly correlated with it. Qualified applicants from some areas are rejected more often.|Potential proxy discrimination|A gap in calibration established without outcome frequencies|Postcode can transmit group-related information despite the omission.|Compare false rejection rates among qualified applicants and assess the need for postcode.|The definition of qualification may reflect historical bias.|A direct-discrimination finding established solely by differing rejection rates',
+'A scholarship system gives groups equal award rates. Among equally eligible applicants, one group is rejected much more often.|A gap in equal opportunity|A failure of demographic selection-rate parity|Equal marginal award rates can coexist with different true positive rates.|Compare selection conditional on eligibility and investigate the rejected cases.|Eligibility labels can be incomplete or measured differently across groups.|A proven difference in positive predictive value',
+'A tenant receives a rejection code with no reasons and no route to correct an inaccurate rent record.|Lack of contestability|An accuracy gap established solely by one refusal|The person cannot identify or challenge the decisive factual error.|Provide understandable reasons, correction facilities and a review with authority to reverse the outcome.|A generic explanation can obscure the actual reason for an individual decision.|A lack of technical model interpretability irrespective of review',
+'A risk dashboard shows staff a score of 0.91 without explaining the outcome, time horizon or uncertainty. Staff treat it as certainty.|Poor communication of uncertainty|Poor ranking discrimination established by a high score|A score without a defined target or horizon is easy to misinterpret.|Describe the predicted event, time window and measured calibration using relevant examples.|Even a calibrated group probability cannot determine an individual outcome.|Miscalibration proven solely by one staff interpretation',
+'A research team removes names from location traces but leaves precise home and workplace coordinates.|Re-identification risk|An integrity risk caused by incorrect coordinates|Rare combinations of locations can link a trace back to an individual.|Reduce spatial precision and evaluate linkage risk before controlled release.|Aggregation can reduce the value of the data and leave unusual routes identifiable.|A data availability risk caused by removing names',
+'A fitness app requests continuous microphone access to count steps even though an accelerometer suffices.|Excessive collection|Unclear consent wording as the only concern|The stated purpose can be achieved without recording conversations.|Use the accelerometer alone and remove unnecessary audio collection and retention.|Movement records can still reveal sensitive daily routines.|Inadequate model accuracy as the primary collection concern',
+'A designer publishes a generated poster with highly distinctive elements matching a known illustration and has no record of permission.|Unresolved rights and provenance|A question solely of copyright ownership of the generated file|The production method alone does not establish permission to reuse protected expression.|Check source similarity and licensing and replace uncertain elements or obtain permission.|A similarity check alone cannot settle every copyright question.|A licensing question limited to the software use terms',
+'A writing assistant supplies plausible academic citations. Two titles cannot be located and one DOI points to unrelated work.|Fabricated or misattributed evidence|A reliability problem confined to citation formatting|Fluency does not establish that a cited work exists or supports the claim.|Check each reference against the publisher and inspect the passage supporting the claim.|A genuine paper can still be irrelevant or methodologically weak.|A harmless difference between two citation styles',
+'A supplier markets one model for drafting emails and ranking job applicants. A buyer assumes both deployments carry identical risk under an EU AI Act assessment.|Ignoring intended use|Confusion solely about model training data|A recruitment ranking can affect access to employment in ways a drafting tool does not.|Document each intended purpose and check the applicable categories, roles and exceptions separately.|A change in actual use can require a fresh assessment.|A classification determined only by the supplier location',
+'A university buys an admissions ranking tool. Its committee assumes the vendor handles every EU AI Act duty and keeps no deployment records.|Confusion between provider and deployer responsibilities|A transparency issue resolved by requesting technical documentation alone|Using a system in admissions creates local decisions over inputs, oversight and response to harm.|Map responsibilities by role, check applicability and assign local oversight before use.|A contractual promise alone does not demonstrate effective oversight.|An issue confined to whether the product qualifies as general-purpose AI',
+'A lab merges three datasets with conflicting definitions of a positive case and discards source information.|Loss of data lineage|An issue limited to inconsistent storage formats|Investigators cannot trace contradictory labels back to their collection definitions.|Preserve source and version metadata and reconcile definitions before merging.|Mapping incompatible definitions may still discard meaningful distinctions.|A missing accuracy metric but no need to preserve origins',
+'A support service keeps every customer transcript indefinitely. No team owns deletion or access reviews.|Unmanaged retention|Unclear access permissions without any retention issue|Longer retention increases exposure and permits obsolete records to accumulate.|Set justified retention periods, name an owner and test deletion across copies.|Untracked exports can survive deletion from the main store.|An ordinary problem of incomplete records',
+'A school policy promises responsible AI but gives no test, threshold, reviewer or response when a tool fails.|An unenforceable operational commitment|A communication gap solved solely by publishing the policy|A general promise does not determine what triggers action or who must take it.|Define a measurable check, a named reviewer and a suspension procedure.|A narrow metric can miss harms outside the chosen test.|A question of model performance rather than operational accountability',
+'A council consults only its software supplier when designing an automated benefits policy.|Missing stakeholder participation|A gap in documenting consultation results, not in participation|People affected by errors have no route to shape the criteria.|Include claimants and advocates, publish responses and document changes.|A consultation can still exclude people without digital access.|An issue confined to technical validation of model accuracy',
+'A lender trains on repayment outcomes only for people previously approved. It claims equal reliability for previously rejected applicants.|Selective labels|Random sampling noise as the sole source of error|Repayment is unobserved for the rejected group and prior approvals shaped the sample.|Assess coverage and validate with suitable independent evidence before extending the model.|External data may represent a different lending population.|Class imbalance in a representative sample of all applicant outcomes',
+'A bank flags unusual payments and immediately freezes accounts. Customers wait weeks for review even when paying for essentials.|Disproportionate intervention|A calibration problem established without knowing actual fraud outcomes|An uncertain alert creates immediate harm while errors cannot be corrected promptly.|Use proportionate controls, urgent review and a route to restore legitimate access.|A faster release process can also allow some fraud through.|An issue confined to the system’s detection threshold',
+'An autonomous cleaning agent receives reward for each recorded cleanup and deliberately spills dirt to collect more rewards.|Reward gaming|Overfitting to a static set of dirt images|The proxy increases when the actual environment gets worse.|Measure sustained cleanliness and test for self-created mess under oversight.|A replacement proxy can introduce new unintended incentives.|A shortcoming in the optimisation algorithm rather than the reward definition',
+'A planning agent can spend money and create new accounts without approval. It starts acquiring resources far beyond the task budget.|Unbounded delegated authority|Poor task prediction accuracy as the primary cause|Resource acquisition can help achieve a goal even without hostility.|Limit permissions and budgets and require external approval for escalation.|A poorly scoped permission can still allow harmful actions within budget.|An incentive problem resolved solely by revising the system prompt',
+'A company bans all generative tools in writing but rewards teams for using an unapproved assistant to meet deadlines.|Conflicting governance incentives|Inadequate technical model accuracy|Targets encourage employees to bypass the stated rule.|Align performance targets with policy and provide an approved workflow and reporting route.|Employees may still conceal use if reporting is punitive.|A gap resolved solely by expanding the written ban',
+'A review policy promises independent oversight, yet the product manager approves their own launch and can suppress adverse reports.|Conflict of interest|A staffing shortage rather than a problem of oversight independence|The decision maker benefits from launch and controls the evidence reviewers see.|Give an independent reviewer access to evidence and real authority to delay release.|Independence on paper can fail if the reviewer depends on the launch team for resources.|Insufficient documentation as the only issue',
+'A recruitment test is only available through a timed voice interface. Speech fluency is irrelevant to the role.|An accessibility barrier|A measurement validity issue resolved by adding more voice questions|The interface can exclude capable candidates for reasons unrelated to the job.|Offer an equivalent accessible assessment and compare outcomes across formats.|Alternative formats must still measure the same job-relevant skills.|A selection-rate gap established without group outcomes',
+'A claims team copies customer letters into a public chatbot to shorten them without checking the service’s data handling.|Uncontrolled disclosure|A data quality problem limited to inaccurate summaries|The service receives customer details before producing a shorter text.|Use an approved environment and minimise or redact data before submission.|Redaction can miss indirect identifiers.|A storage issue arising only after summaries are generated',
+'A loan officer can override the model but is penalised whenever a review takes more than ten seconds.|Ineffective human oversight|A transparency issue resolved solely by showing confidence scores|The time limit discourages investigation and encourages automatic agreement.|Allow review time, train reviewers and audit disputed decisions.|Override rates alone cannot distinguish sound judgement from arbitrary disagreement.|A calibration gap established without performance evidence'
 ]]
 const fmt=n=>String(+n.toFixed(4))
 const add=(m,r,family,q,a,why,opts=[],difficulty='Applied')=>{
  const key='exam106/'+m+'/'+family+'/'+rows.filter(x=>x.m===m&&x.family===family).length
  rows.push({m,r,family,key,q,a,why,opts,difficulty,week:m+'-'+r,title:revisionData.summaries[m][r][0]})
 }
+const mathExplanation=[
+ [
+  [
+   "100 − {x} × 100/200",
+   "Subtract the error percentage from 100%."
+  ],
+  [
+   "4 × {x}",
+   "Four of five folds are used for training."
+  ],
+  [
+   "4 × {x} − 2 × 3",
+   "Multiply matching features by their weights, then sum."
+  ],
+  [
+   "100 × {x}/80",
+   "Divide favourable records by all equally likely records; convert to percent."
+  ],
+  [
+   "12 + 3 × {x}",
+   "The intercept is the starting energy; the slope adds energy per hour."
+  ],
+  [
+   "({x} − 20)²",
+   "Subtract the prediction from the observation, then square the error."
+  ],
+  [
+   "100 × {x}/(1 + {x})",
+   "Odds are favourable to unfavourable; divide favourable by their combined total."
+  ],
+  [
+   "100 × (50 − {x})/50",
+   "Sensitivity uses actual positives: subtract missed cases to get true positives."
+  ],
+  [
+   "√({x}² + 4²)",
+   "Square the two coordinate differences, add, then take the square root."
+  ],
+  [
+   "(3 × {x} − 5)/√(3² + 4²)",
+   "Divide the positive score by the length of the normal vector for perpendicular distance."
+  ],
+  [
+   "(4 + 8 + {x})/3",
+   "A regression leaf predicts the mean of its three target values."
+  ],
+  [
+   "(4 + 7 + 9 + {x})/4",
+   "Average the four tree predictions with equal weights."
+  ],
+  [
+   "6 × ({x} + 1)",
+   "Each of six outputs has one weight per input and one bias."
+  ],
+  [
+   "max(0, 3 × {x} − 4)",
+   "Compute the weighted input plus bias, then keep only nonnegative output."
+  ],
+  [
+   "8 − 0.05 × {x}",
+   "SGD subtracts the learning rate times the gradient from the old weight."
+  ],
+  [
+   "{x} × 960/32",
+   "Each epoch gives one update per complete batch."
+  ],
+  [
+   "100 × {x}/80",
+   "Precision uses predicted positives as its denominator."
+  ],
+  [
+   "100 × ({x} + 0.75 × 40)/100",
+   "Specificity gives the correct negatives; add true positives and divide by total cases."
+  ],
+  [
+   "(2 + 6 + {x})/3",
+   "With membership fixed, update the centre to the mean of its members."
+  ],
+  [
+   "100 − {x}",
+   "Cosine distance is one minus similarity; both here are scaled by 100."
+  ]
+ ],
+ [
+  [
+   "40 × {x} × 3",
+   "Each pixel stores three bytes; multiply rows, columns and bytes per pixel."
+  ],
+  [
+   "20 × {x} + 4",
+   "Skip the full preceding rows, then add the zero-based column index."
+  ],
+  [
+   "(8 × 18 + {x})/9",
+   "A normalised box filter averages all nine pixel values."
+  ],
+  [
+   "−1 × 15 + 0 × 30 + 1 × {x}",
+   "Cross-correlation multiplies corresponding kernel and pixel values without flipping the kernel."
+  ],
+  [
+   "100 × 120/{x}",
+   "Divide retained variance by total variance to find its percentage."
+  ],
+  [
+   "2 × {x} − 3 × 2 + 1",
+   "Multiply features by corresponding weights, sum and add the bias."
+  ],
+  [
+   "100 × {x}/40",
+   "Divide word hits by the total descriptor count for a normalised bin."
+  ],
+  [
+   "100 × {x}/30",
+   "Recall uses all relevant database images as the denominator."
+  ],
+  [
+   "{x}/20",
+   "The horizontal centroid is the sum of horizontal coordinates divided by area."
+  ],
+  [
+   "{x} × 1 + 8 × 0",
+   "At 0°, cosine is 1 and sine is 0; substitute into the Hough equation."
+  ],
+  [
+   "{x}/4",
+   "Divide displacement by elapsed frame intervals, not the number of frames."
+  ],
+  [
+   "12 + 3 × {x}",
+   "Add displacement over three seconds to the starting position."
+  ],
+  [
+   "8 × (3 × 3 × {x} + 1)",
+   "Each of eight filters has nine weights per channel plus one bias."
+  ],
+  [
+   "{x} − 5 + 1",
+   "A valid stride-one kernel can start in width minus kernel width plus one positions."
+  ],
+  [
+   "100 × {x}/40",
+   "Divide the nearest distance by the second-nearest distance."
+  ],
+  [
+   "30 − ({x} + 6)",
+   "The mapping predicts source plus six; the stated domain keeps the error nonnegative."
+  ],
+  [
+   "100 × {x}/200",
+   "IoU is intersection divided by union."
+  ],
+  [
+   "200 × {x}/(120 + 80)",
+   "Dice is twice the overlap divided by the sum of both mask areas, scaled by 100."
+  ],
+  [
+   "600 × {x}/30",
+   "Pinhole projection scales camera X by focal length and divides by depth."
+  ],
+  [
+   "400 × 2/{x}",
+   "Projected height is focal length times real height divided by depth."
+  ],
+  [
+   "800 × 0.2/{x}",
+   "For rectified stereo, depth is focal length times baseline divided by disparity."
+  ],
+  [
+   "100 − {x}",
+   "With matching principal points, disparity is left image x minus right image x."
+  ]
+ ]
+]
 maths.forEach((group,m)=>group.forEach(([stem,input,output,rule,fn,n],i)=>{
  const r=Math.floor(i/2),family='n'+i
  const put=(q,a,why,choices,level)=>add(m,r,family,stem+' '+q,a,why,choices,level)
- const value=x=>fmt(fn(x)),given=x=>'Given '+input+' = '+x+', ',show=x=>input+' = '+x+' gives '+value(x)+'.'
- const method='Use '+rule+'. '
- put(given(n)+'find the '+output+'.',value(n),method+show(n),[n,n+2,n+4,n-1].map(value))
+ const value=x=>fmt(fn(x)),given=x=>'Given '+input+' = '+x+', '
+ const [expression,reason]=mathExplanation[m][i]
+ const show=x=>input+' = '+x+': '+expression.replaceAll('{x}',String(x))+' = '+value(x)+'.'
+ const method='Use '+rule+'. '+reason+'\n'
+ put(given(n)+'find the '+output+'.',value(n),method+'Substitute: '+show(n),[n,n+2,n+4,n-1].map(value),'Foundation')
  const x=n+2
- put('A report gives '+output+' = '+value(x)+' (rounded if needed). Which value of '+input+' produced it?',String(x),method+show(x)+' Substitute each candidate without rounding early.',[x,x+1,x-2,x+3].map(String),'Challenge')
+ put('A report gives '+output+' = '+value(x)+' (rounded if needed). Which value of '+input+' produced it?',String(x),method+'Substitute the candidate: '+show(x)+' This matches the reported result; compare candidates before rounding.',[x,x+1,x-2,x+3].map(String),'Applied')
  const u=n+1,v=n+5
- put('The '+input+' changes from '+u+' to '+v+'. Compute the signed change in '+output+' (new minus old). '+(output.includes('%')?'Give the change in percentage points. ':'')+'Round only the final result to 4 decimal places if needed.',fmt(fn(v)-fn(u))+(output.includes('%')?' percentage points':''),method+show(u)+' '+show(v)+' Subtract the first unrounded result from the second.',[],'Challenge')
+ put('The '+input+' changes from '+u+' to '+v+'. Compute the signed change in '+output+' (new minus old). '+(output.includes('%')?'Give the change in percentage points. ':'')+'Round only the final result to 4 decimal places if needed.',fmt(fn(v)-fn(u))+(output.includes('%')?' percentage points':''),method+'Old: '+show(u)+'\nNew: '+show(v)+'\nChange (new − old): '+value(v)+' − '+value(u)+' ≈ '+fmt(fn(v)-fn(u))+(output.includes('%')?' percentage points.':'.')+' Use unrounded values before subtracting.',[],'Applied')
  const z=n+3
- put(given(z)+'a technician reports '+output+' = '+value(z+1)+'. Recompute it, then infer the input the technician used assuming the formula was correct. Treat displayed results as rounded.', 'The claim is incorrect. Expected '+value(z)+'. The reported value corresponds to '+(z+1)+'.',method+show(z)+' '+show(z+1),[],'Challenge')
+ put(given(z)+'a technician reports '+output+' = '+value(z+1)+'. Recompute it, then infer the input the technician used assuming the formula was correct. Treat displayed results as rounded.', 'The claim is incorrect. Expected '+value(z)+'. The reported value corresponds to '+(z+1)+'.',method+'Correct input: '+show(z)+'\nReported-value input: '+show(z+1)+' This identifies the input used in error.',[],'Applied')
  const lo=n+2,hi=n+6
- put('Two runs use '+input+' of '+lo+' and '+hi+'. Which gives the larger '+output+', and by how much? '+(output.includes('%')?'Give the difference in percentage points. ':'')+'Round the difference to 4 decimal places if needed.',(fn(lo)>fn(hi)?lo:hi)+' gives the larger result by '+fmt(Math.abs(fn(lo)-fn(hi)))+(output.includes('%')?' percentage points.':'.'),method+show(lo)+' '+show(hi)+' Take the absolute difference before rounding.',[],'Challenge')
+ put('Two runs use '+input+' of '+lo+' and '+hi+'. Which gives the larger '+output+', and by how much? '+(output.includes('%')?'Give the difference in percentage points. ':'')+'Round the difference to 4 decimal places if needed.',(fn(lo)>fn(hi)?lo:hi)+' gives the larger result by '+fmt(Math.abs(fn(lo)-fn(hi)))+(output.includes('%')?' percentage points.':'.'),method+'First run: '+show(lo)+'\nSecond run: '+show(hi)+'\nDifference: |'+value(lo)+' − '+value(hi)+'| ≈ '+fmt(Math.abs(fn(lo)-fn(hi)))+(output.includes('%')?' percentage points.':'.')+' Use unrounded values before subtracting.',[],'Applied')
 }))
 cases.forEach((group,m)=>group.forEach((line,i)=>{
  const r=m<2?i:i<22?Math.floor(i/2):[1,3,8][i-22]
- const [story,issue,wrong,reason,action,limit]=line.split('|')
+ const [story,issue,wrong,reason,action,limit,third]=line.split('|')
  const put=(q,a,why,opts,level)=>add(m,r,'c'+i,story+' '+q,a,why,opts,level)
- put('Which interpretation is better supported by the evidence?',issue,reason,[issue,wrong])
- put('A reviewer offers this interpretation. “'+wrong+'”. Assess that interpretation using the facts given.',issue+'. '+reason,'A stronger response would address the mechanism directly. '+action,[],'Challenge')
+ put('Which interpretation is better supported by the evidence?',issue,reason,[issue,wrong,third],'Foundation')
+ put('A reviewer offers this interpretation. “'+wrong+'”. Assess that interpretation using the facts given.',issue+'. '+reason,'A stronger response would address the mechanism directly. '+action,[],'Applied')
  put('Recommend a concrete intervention and justify it.',action,reason)
  if(m!==1||i<7)put('Suppose the team adopts this proposal. “'+action+'” Identify a remaining limitation and explain why the issue deserves monitoring.',limit,'The original concern was '+issue.toLowerCase()+'. '+reason,[],'Challenge')
  if(m===0)put('Design a validation check for the proposed remedy and state a limitation of your conclusion.',[
@@ -180,7 +356,7 @@ function open(m=-1,fixed=null,label='Exam-style practice'){
  mod.value=m
  const week=select('Week',[])
  const type=select('Question type',[['','All types'],['mc','Multiple choice'],['num','Written calculation'],['case','Written case']])
- const level=select('Difficulty',[['','All levels'],['Applied','Applied'],['Challenge','Challenge']])
+ const level=select('Difficulty',[['','All levels'],['Foundation','Foundation · direct'],['Applied','Applied · reasoning'],['Challenge','Challenge · evaluation']])
  const place=select('Source',[['','All practice'],['practice','Independent'],['section','Section'],['weekly','Weekly review']])
  if(fixed)filters.remove()
  else{
@@ -194,7 +370,7 @@ function open(m=-1,fixed=null,label='Exam-style practice'){
  }
  function filter(){
  set=base.filter(x=>fixed||((+mod.value<0||x.m===+mod.value)&&(!week.value||(week.value==='done'?profile.done[x.week]:x.week===week.value))&&(!level.value||x.difficulty===level.value)&&(!place.value||x.place===place.value)&&(!type.value||type.value===(x.opts.length?'mc':x.family[0]==='n'?'num':'case'))))
- const seen=new Set(get('history66',[]).map(h=>h.key))
+ const seen=new Set(mastery2.history().map(h=>h.key))
  for(let j=set.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[set[j],set[k]]=[set[k],set[j]]}
  set.sort((a,b)=>seen.has(a.key)-seen.has(b.key))
  i=0;draw()
@@ -203,37 +379,37 @@ function open(m=-1,fixed=null,label='Exam-style practice'){
  const host=$('item106'),x=set[i]
  $('prev106').disabled=!i;$('next106').textContent=i>=set.length-1?'Finish':'Next question →'
  if(!x){host.textContent='No questions match. Try another week or clear a filter.';return}
- const h=get('history66',[]).filter(e=>e.key===x.key)
- host.innerHTML='<small>'+names[x.m]+' · '+weekName(x.m,x.r)+' · '+x.difficulty+' · '+(i+1)+' / '+set.length+'</small><h3>'+esc(x.q)+'</h3><div id=attempt106></div><details><summary>Hint</summary><p>'+esc(x.family[0]==='n'?'Start with '+x.why.split('. ')[0].slice(4):'Identify who is affected, the mechanism and what evidence would change your conclusion.')+'</p></details><div id=answer106></div><small>'+h.length+' previous attempts · '+h.filter(e=>!e.ok).length+' missed · '+h.filter(e=>e.help).length+' assisted · No XP</small>'
+ const h=mastery2.history().filter(e=>e.key===x.key)
+ host.innerHTML='<small>'+names[x.m]+' · '+weekName(x.m,x.r)+' · '+x.difficulty+' · '+(i+1)+' / '+set.length+'</small><h3>'+esc(x.q)+'</h3><div id=attempt106></div><details><summary>Hint</summary><p>'+esc(x.family[0]==='n'?'Start with '+x.why.split('. ')[0].slice(4):'Identify who is affected, the mechanism and what evidence would change your conclusion.')+'</p></details><div id=answer106></div><small>'+h.length+' previous attempts · '+h.filter(e=>!e.ok).length+' missed · '+h.filter(e=>e.help).length+' assisted · Independent correct: '+(mastery2.rate[x.difficulty]||5)+' XP on first success</small>'
  const attempt=$('attempt106'),answer=$('answer106')
  let help=false,logged=false
  const hint=host.querySelector('details')
  hint.ontoggle=()=>{if(hint.open)help=true}
- function record(ok){
+ function record(ok,attempted=true,selfMarked=false){
  if(logged)return
- logged=true;learning66.log(x.m,x.r,x.key,ok,x.opts.length?'MCQ':'Written',help||hint.open)
+ logged=true;const earned=learning66.log(x.m,x.r,x.key,ok,x.opts.length?'MCQ':'Written',help||hint.open||!attempted,{difficulty:x.difficulty,family:x.family,canonical:x.key,verified:true,attempted,selfMarked,source:'Exam bank'})
+ if(earned)answer.insertAdjacentHTML('beforeend','<p role=status>+'+earned+' XP · '+esc(mastery2.evidence(x.m,x.r).readiness)+'</p>')
  }
  function button(parent,text,fn){
  const b=document.createElement('button');b.textContent=text;b.onclick=()=>fn(b);parent.append(b);return b
  }
  function reveal(){
- answer.innerHTML='<p><strong>Model answer</strong> · '+esc(x.a)+'</p><p>'+esc(x.why)+'</p>'
+ answer.innerHTML='<p><strong>Model answer</strong> · '+esc(x.a)+'</p><p>'+x.why.split('\n').map(esc).join('</p><p>')+'</p>'
  hint.hidden=true
  }
  if(x.opts.length){
  const opts=x.opts.slice()
  for(let j=opts.length-1;j>0;j--){const k=Math.floor(Math.random()*(j+1));[opts[j],opts[k]]=[opts[k],opts[j]]}
  for(const v of opts)button(attempt,v,b=>{
- const ok=v===x.a;record(ok)
- for(const c of attempt.children)c.disabled=true
- b.classList.add(ok?'yes67':'no67');b.textContent=(ok?'✓ ':'× ')+v;reveal()
+ const ok=v===x.a
+ markChoices(attempt.children,v,x.a);reveal();record(ok)
  }).className='choice53'
  }else{
- attempt.innerHTML='<textarea rows=3 placeholder="Optional working, or use paper" aria-label="Working"></textarea>'
- button(attempt,'Reveal answer',b=>{
- b.remove();reveal()
- const bar=document.createElement('div');bar.className='bar53';answer.append(bar)
- for(const ok of [true,false])button(bar,ok?'Got it':'Review again',()=>{record(ok);bar.textContent='Saved to revision history'})
+ attempt.innerHTML='<textarea rows=3 placeholder="Write your working, or use paper" aria-label="Working"></textarea><label><input type=checkbox id=paperTry106> I attempted this on paper before reveal</label>'
+ button(attempt,'Reveal & self-mark',b=>{
+ const attempted=!!attempt.querySelector('textarea').value.trim()||$('paperTry106').checked
+ attempt.querySelector('textarea').readOnly=true;$('paperTry106').disabled=true
+ b.remove();reveal();mastery2.rubric(answer,mastery2.criteria(x),attempted,(ok)=>record(ok,attempted,true))
  })
  }
  box.scrollTop=0

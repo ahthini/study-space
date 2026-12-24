@@ -42,7 +42,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
  const weeks=guides(profile).filter(t=>t.m===x.m&&t.id===t.m+'-'+t.r)
  const stages=['See it','With help','On my own','Exam']
  const memories={}
- const prose=[...(section?.querySelectorAll('p')||[])].filter(el=>!el.closest('details,.whyPanel,.mcqitem,.quiz-item,.question,.q,nav,.recall64,.feedback,aside,footer')&&el.textContent.length>55&&el.textContent.length<390&&!/\b(transcripts?|decks?|slides?|workbooks?|source files?|lecture notes|PDFs?|quizzes|click|tap|progress|XP|mark scheme|revision guide)\b/i.test(el.textContent))
+ const prose=[...(section?.querySelectorAll('p')||[])].filter(el=>!el.closest('details,.whyPanel,.mcqitem,.quiz-item,.question,.q,nav,.recall64,.feedback,aside,footer')&&el.textContent.length>55&&el.textContent.length<390&&!/\b(choose one answer|retry missed|fresh round|quiz|transcripts?|decks?|slides?|workbooks?|source files?|lecture notes|PDFs?|quizzes|click|tap|progress|XP|mark scheme|revision guide)\b/i.test(el.textContent))
  const key=prose.flatMap(el=>[...el.querySelectorAll('strong,b')]).find(n=>/^[A-Za-z][A-Za-z -]{2,31}$/.test(n.textContent.trim())&&!/^(example|answer|step|check|question|why|note|hint|tip|try|remember|model answer|solution|given|practice|exam)/i.test(n.textContent.trim()))
  const passage=key?.closest('p')||prose[0]
  const term=key?.textContent.trim()
@@ -124,7 +124,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
     return [task,clean(d).slice(summary.length).trim()]
    }).filter(([q,a])=>q.length>16&&q.includes('?')&&a.length>20)
    const ideas=prose.map(clean).filter(t=>!t.endsWith('?'))
-   const fact=ideas[0]||pairsHere[0]?.[1]||clean(section.querySelector('p,.formula,.bridge68,.whyResult,.whyLine,li,td,details'))||clean(section.querySelector('h3+div,h2+div:not(.rail64)'))
+   const fact=ideas[0]||clean(section.querySelector('ul li:not(.question)'))||pairsHere[0]?.[1]||clean(section.querySelector('.formula,.bridge68,.whyResult,.whyLine,li,td,details:not(.quiz-item)'))||clean(section.querySelector('h3+div,h2+div:not(.rail64)'))
    if(fact){
     add('h3',localTitle)
     const pair=pairsHere[stage===2?1:0]||pairsHere[0]
@@ -133,20 +133,27 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
      if(pair&&pair[1]!==fact){add('h4',pair[0]);add('p',pair[1])}
      else if(ideas[1])add('p',ideas[1])
     }else if(stage===1){
-     const clue=term&&fact.includes(term)?term:fact.match(/\b[A-Za-z]{6,}\b/g)?.sort((a,b)=>b.length-a.length)[0]
-     if(pair){
+     if(/key things to remember/i.test(localTitle)&&x.id==='0-1'){
+      add('h4','Why can swapping two inputs change a prediction?')
+      add('p','A model weights temperature by 2 and humidity by 0.5. Compare the score for [20, 60] with the score after swapping the inputs. Keep the weights fixed.')
+      const parts=['Match each input to the weight in its position. Temperature contributes 20 × 2 = 40 and humidity contributes 60 × 0.5 = 30. Total = 70.', 'Now use [60, 20]. The score becomes 60 × 2 + 20 × 0.5 = 130.', 'The score rose by 60 because the larger value now receives the larger weight. Keep the feature order used in training.']
+      button('Reveal next step',e=>{add('p',parts.shift());if(parts.length)body.append(e.target);else e.target.remove()})
+     }else if(pair){
       add('h4',pair[0])
       const steps=pair[1].split(/(?<=[.!?])\s+(?=[A-Z0-9])/)
       button(steps.length>1?'Reveal next step':'Reveal reasoning',e=>{
        const line=add('p',steps.shift());pipHelp.matrices(line)
        if(!steps.length)e.target.remove();else body.append(e.target)
       })
-     }else if(clue){
-      add('p',fact.split(clue).join('_____'))
-      const field=add('input','');field.placeholder='Missing term'
-      const result=add('p','')
-      button('Check',()=>{result.textContent=field.value.trim().toLowerCase()===clue.toLowerCase()?'Correct':'Expected term · '+clue})
-     }else written('Explain the rule in this section.',fact)
+     }else{
+      const cue=section.querySelector('[data-cue][data-solution]')
+      const points=[...new Set([fact,ideas[1],cue?.dataset.solution].filter(Boolean))]
+      add('h4',cue?.dataset.cue||'How would you explain '+localTitle+' to a classmate?')
+      add('p','Start with the rule below. Try to predict the answer before revealing the reasoning.')
+      add('p',points.shift())
+      if(points.length)button('Reveal next point',e=>{pipHelp.matrices(add('p',points.shift()));if(points.length)body.append(e.target);else e.target.remove()})
+      else button('Try from memory',()=>draw(2))
+     }
     }else if(stage===2&&pair&&pairsHere.length>1)written(...pair)
     else if(stage===2)written('Explain the main idea without looking back. What detail matters when applying it?',ideas[1]||fact)
     else{
@@ -171,15 +178,7 @@ function open(x,section,id=offset[x.m]+(x.bonus?0:x.r)){
    add('h4','From this section · '+localTitle)
    add('p',sentence)
   }
-  if(term&&sentence?.includes(term)&&stage===1){
-   add('h4','Recall the missing term')
-   add('p',sentence.split(term).join('_____'))
-   const field=add('input','');field.placeholder='Missing term';field.setAttribute('aria-label','Missing term')
-   const feedback=add('p','')
-   button('Check the term',()=>{
-    feedback.textContent=field.value.trim().toLowerCase()===term.toLowerCase()?'Correct · '+term:'The wording in your guide is “'+term+'”. Check how it fits the sentence above.'
-   })
-  }
+
   if(stage===0&&!section){
    add('h3','This week · '+title);add('p',s[1])
    add('h4','Spot the clue')

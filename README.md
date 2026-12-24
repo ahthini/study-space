@@ -175,10 +175,29 @@ Skip this section if you only want the workbooks, practice questions and timer.
 
 ### Optional phone connection
 
-1. Install Tailscale on your own computer and phone. Connect both with your own account. Keep your computer awake, signed in and running Study Space.
-2. On the computer open **How to → Connect a phone → Enable and show QR**. If connecting, press again after five seconds.
-3. Scan with your phone camera and open the link in your browser. This private code works once for five minutes. Bookmark the page after it opens. Pair again if access expires after 30 days. Use **Disconnect all phones** to revoke access.
-4. Look for **Synced** before switching devices. The browser checks every six seconds. Avoid editing the same item on both devices at once. The computer keeps the first conflicting change. Different workbook ticks can merge. The phone needs a connection to your computer to open the app and ask Pip.
+1. Install Tailscale on your own computer and phone. Connect both to your own private network. Keep your computer awake, signed in and running Study Space during setup.
+2. For online-only use, open **More tools → How to → Connect a phone → Enable and show QR**. If connecting, press again after five seconds.
+3. Scan with your phone camera and open the link in your browser. The private pairing link can be used once within five minutes. Use **Disconnect all phones** to revoke access.
+4. Look for **Synced** before switching devices. Independent changes merge; if both devices edit the same value, the computer retains its value and saves the conflicting change for recovery. Live Pip needs a connection to your computer.
+
+#### Offline revision on iPhone
+
+Offline study requires a private HTTPS address, not the online-only HTTP pairing link. This setup has been tested on Mac and iPhone.
+
+1. In Tailscale, enable MagicDNS and HTTPS certificates for your private network. Find the computer's full MagicDNS hostname (ending in `.ts.net`, with no scheme, port or slash).
+2. With Study Space installed and running, create a plain text file named `offline-host` in your personal Study Space data folder (`~/.study-space/` on Mac). Enter only that hostname. Do not commit this file or your device address to GitHub.
+3. A Mac administrator can run the following command in Terminal (use `tailscale serve` if the CLI is on your PATH):
+
+   ```sh
+   /Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=443 http://127.0.0.1:8515
+   ```
+
+   This is private Tailscale Serve, **not Funnel**. Do not enable public sharing. See [Tailscale Serve](https://tailscale.com/docs/reference/tailscale-cli/serve) for setup options.
+4. In Study Space on the computer, go to **More tools → How to → Connect a phone → Set up offline phone**. On iPhone open the private HTTPS link in Safari and enter the temporary code displayed on the computer.
+5. In Safari choose **Share → Add to Home Screen**. Open the new icon while the computer is reachable, pair again if asked, and choose **Offline setup → Download workbooks for offline study**. Keep the app open until it says **Offline ready**.
+6. You can now revise built-in workbooks, answer quizzes and earn XP while your computer sleeps. Reconnect Tailscale and reopen Study Space when the computer is awake to sync. Live Pip, new PDF imports and immediate sync require the computer. Imported private PDFs are not included in the offline download; keep backups.
+7. When a new app version is installed, reconnect and use **Offline ready → Update downloaded workbooks**. Check readiness before travelling; iOS can evict cached content if storage is low.
+
 
 ## Progress and updates
 
@@ -188,7 +207,7 @@ Skip this section if you only want the workbooks, practice questions and timer.
 - **Mac** — An isolated update rebuilt the desktop launcher. The automatic backup and updated progress file matched the original byte for byte. The test simulated the login service restart.
 
 - Use one operating system account per student. Paired browsers share one plan. No progress goes to GitHub. Keep backups private.
-- **Back up** with **Save backup** in the dashboard header after sync. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore** replaces data and syncs it to paired devices. Only restore your own files.
+- **Back up** with **More tools → Save backup** after sync. Full backups include locally imported PDFs (up to 32 MB total); if the computer is unavailable, the progress-only fallback visibly excludes them. Restore validates the plan before replacing browser data. Keep original PDFs separately for extra safety. Your computer stores progress in `~/.study-space/state.json` (Windows `%USERPROFILE%\.study-space\state.json`). Local browser storage also holds a copy. **Restore** replaces data and syncs it to paired devices. Only restore your own files.
 - **Easiest update**. Save a backup, close study tabs, download a fresh ZIP from the same repository and run the new **Setup → 1**. Reopen the desktop shortcut. Installation keeps progress separately and saves a copy of existing state.
 - **Git users**. With Git installed, choose **Setup → 2** to fetch the main branch. Review the latest commit and type **yes** to install. Option **6** toggles a daily version check after a Git install. It needs saved Git access in the background. Updates always require your approval.
 - When using portable mode, stop the terminal before changing versions. Launch the new copy using the same computer account.

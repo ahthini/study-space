@@ -1,38 +1,73 @@
 const localPC=location.hostname==='127.0.0.1'
 const api=async(path,data)=>{
- const r=await fetch(path,{keepalive:path==='/sync'&&JSON.stringify(data).length<12000,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:AbortSignal.timeout(path==='/ask'?170000:9000)})
- if(!r.ok)throw Error(r.status)
- return r.json()
+ const duration=path==='/ask'?170000:['/backup','/restore-materials'].includes(path)?60000:9000
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),duration)
+ try{
+  const r=await fetch(path,{keepalive:path==='/sync'&&JSON.stringify(data).length<12000,method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data),signal:controller.signal})
+  if(!r.ok){const error=Error(r.status);error.status=r.status;throw error}
+  const result=await r.json()
+  if(path==='/sync')Object.defineProperty(result,'_conflicts',{value:Number(r.headers.get('X-Study-Sync-Conflicts')||0),enumerable:false})
+  return result
+ }finally{clearTimeout(timer)}
 }
+
 const marker='@spaceSync2'
 function snapshot(){
  const v={...localStorage};delete v[marker];return v
 }
-let pending=false
+let pending=false,syncWarning=false,syncInvalidProfile=false,nextSyncAt=0,retry=6000
 async function reconcile(){
- if(pending)return
+ if(pending||profileRecovery)return
+ if(Date.now()<nextSyncAt)return
+ if(!navigator.onLine){if(typeof offlineStudy!=='undefined')offlineStudy.connection(false);$('status').textContent='Offline · your progress is saved on this device';return}
  pending=true
+ let localDirty=false
  try{
  const sent=snapshot(),prior=get(marker),delta=Object.create(null)
  for(const k of new Set([...Object.keys(sent),...Object.keys(prior)])){
   if(sent[k]!==prior[k])delta[k]=[prior[k]??null,sent[k]??null]
  }
  const remote=await api('/sync',delta)
- let changed=false
+ nextSyncAt=0;retry=6000
+ if(typeof offlineStudy!=='undefined')offlineStudy.connection(true)
+ let changed=false,deferred=false
+ const baseline={...remote}
+ const openBook=$('reader')?.open,openLab=$('lab44')?.open
+ const inMemory=k=>(openBook&&/^(?:fml-|cv-|surrey-ethics-workbook-|ethics-study-|eth-final-|study64\/dictionary-v1\/|study-draft-)/.test(k))||(openLab&&k.startsWith('@lab44/'))
  for(const k of new Set([...Object.keys(sent),...Object.keys(remote)])){
-  if((ls.getItem(k)??undefined)!==sent[k]||remote[k]===sent[k])continue
+  if((ls.getItem(k)??undefined)!==sent[k]||(inMemory(k)&&remote[k]!==sent[k])){
+   // Future deltas compare against the actual sent state, not a remote update
+   // the live quiz has not incorporated yet.
+   if(Object.hasOwn(sent,k))baseline[k]=sent[k];else delete baseline[k]
+   if((ls.getItem(k)??undefined)!==sent[k])localDirty=true;else deferred=true
+   continue
+  }
+  if(remote[k]===sent[k])continue
+  if(k===store&&Object.hasOwn(remote,k)){
+   try{studyBackup.validateProfile(JSON.parse(remote[k]))}
+   catch{syncInvalidProfile=true;if(Object.hasOwn(sent,k))baseline[k]=sent[k];else delete baseline[k];continue}
+  }
   if(Object.hasOwn(remote,k))ls.setItem(k,remote[k]);else ls.removeItem(k)
   changed=true
  }
- ls[marker]=JSON.stringify(remote)
+ ls[marker]=JSON.stringify(baseline)
  if(changed){
  if(!profile&&ls[store]){location.reload();return}
  profile=get(store,profile)
  if(profile&&$('setup').hidden)render()
  }
- $('status').textContent='Synced · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
- }catch{$('status').textContent=localPC?'Browser only · reopen from the launcher to sync':'Waiting for computer · check Tailscale or pair again'}
- finally{pending=false}
+ if(profile&&!mastery2.base()){mastery2.ensure(true);if($('setup').hidden)render()}
+ if(remote._conflicts)syncWarning=true
+ $('status').textContent=syncInvalidProfile?'Server plan needs recovery · browser plan protected':syncWarning?'Saved · simultaneous edit preserved in local recovery copy':deferred?'Synced · workbook updates on reopen':'Synced · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+ }catch(err){
+  if(typeof offlineStudy!=='undefined')offlineStudy.connection(false)
+  if(err?.status===403&&!localPC){
+   $('status').textContent='Pair again from the Mac · local progress retained'
+   if(typeof offlineStudy!=='undefined')offlineStudy.revoked()
+  }else $('status').textContent=typeof offlineStudy!=='undefined'&&offlineStudy.ready()?'Offline · progress saved; resync when Mac is online':localPC?'Browser only · reopen from the launcher to sync':'Waiting for Mac · progress saved on this device'
+  nextSyncAt=Date.now()+retry;retry=Math.min(60000,retry*2)
+ }
+ finally{pending=false;if(localDirty)setTimeout(reconcile,100)}
 }
 function connections(){
  if(localPC)api('/updates',{}).then(r=>{
@@ -45,7 +80,7 @@ function connections(){
  const out=$('code')
  out.textContent='Checking Tailscale…'
  try{
- const result=await api('/pair',{disable:b.dataset.pair==='off'})
+ const result=await api('/pair',{disable:b.dataset.pair==='off',offline:b.dataset.pair==='offline'})
  if(result.message){out.textContent=result.message;return}
  const canvas=document.createElement('canvas'),w=result.qr.length
  canvas.width=canvas.height=w*6
@@ -54,13 +89,21 @@ function connections(){
  result.qr.forEach((row,j)=>row.forEach((black,i)=>{ctx.fillStyle=black?'black':'white';ctx.fillRect(i*6,j*6,6,6)}))
  out.textContent='Scan in the next five minutes. Keep this code private.'
  out.append(document.createElement('br'),canvas)
+ if(result.code&&result.home){
+  const link=document.createElement('a');link.href=result.home;link.textContent=result.home;link.target='_blank';link.rel='noopener noreferrer'
+  const code=document.createElement('strong');code.textContent='Pairing code: '+result.code
+  const instructions=document.createElement('p');instructions.textContent='On iPhone, scan the QR or open the private HTTPS address in Safari. Enter the code if asked. Add Study Space to Home Screen, then open the Home Screen app while the Mac is online and download offline study. If it asks you to pair again, get another code.'
+  out.append(document.createElement('br'),code,document.createElement('br'),link,instructions)
+ }
  }catch{out.textContent='Open Tailscale and connect. If needed, reopen Study Space from the launcher.'}
  }
  $('reader').addEventListener('close',reconcile)
  $('lab44').addEventListener('close',reconcile)
  window.addEventListener('pagehide',reconcile)
  setInterval(reconcile,6000)
- document.addEventListener('visibilitychange',reconcile)
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){nextSyncAt=0;reconcile()}})
+ window.addEventListener('online',()=>{nextSyncAt=0;reconcile()})
+ window.addEventListener('offline',()=>{$('status').textContent='Offline · your progress is saved on this device'})
  reconcile()
 }
 async function imageForPip(file){

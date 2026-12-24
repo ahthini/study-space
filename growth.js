@@ -70,13 +70,13 @@ function decorate(all,assigned){
  const done=!!profile.done[x.id]
  row.dataset.m=x.m
  const small=row.querySelector('small')
- small.textContent+=' · '+(done?'Completed':potential(x)+' XP available before bonuses')
+ small.textContent+=' · '+(done?'Completed':'~'+potential(x)+' XP from completion & fresh foundation questions')
  }
 }
 function potential(x){
  const used=Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')&&!k.endsWith('/bonus'))
  const left=x.bonus?0:(revisionData.groups[x.m+'/'+x.r]||[]).reduce((a,[id,n])=>a+Math.max(0,n-used.filter(k=>k.slice(11,k.lastIndexOf('/'))===id).length),0)
- return 25+(!x.bonus&&!get('full')[x.id]?100:0)+10*left
+ return 10+5*left
 }
 let session=null
 function begin(x){

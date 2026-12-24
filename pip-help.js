@@ -228,12 +228,24 @@ Check — Either order works if both images use it. Each position must refer to 
    const hide=p=>{
     const d=p.closest('details')
     if(!d||!/^Question\b/.test(p.textContent.trim()))return
-    const clean=t=>t.replace(/\s+/g,' ').trim()
+    const clean=t=>t.toLowerCase().replace(/[^a-z0-9]/g,'')
     const q=clean(p.textContent.replace(/^\s*Question\s*[—:]?\s*/,''))
     if(!q)return
     const range=doc.createRange()
     range.setStart(d.closest('section,article')||doc.body,0);range.setEndBefore(d)
-    if(clean(range.toString()).includes(q)||clean(d.querySelector('summary')?.textContent||'').includes(q))p.style.display='none'
+    const header=d.querySelector('summary')?.textContent||''
+    if((/^(practice|extra check|check yourself|question)\b/i.test(header)&&header.length>20&&q.startsWith(clean(header).slice(0,14)))||clean(range.toString()).includes(q)||clean(d.querySelector('summary')?.textContent||'').includes(q))p.style.setProperty('display','none','important')
+    const panel=p.closest('.whyPanel')
+    if(!panel)return
+    const model=panel.querySelector('.model24,.whyResult')
+    if(!model)return
+    const norm=n=>n.textContent.replace(/\s/g,'')
+    const answer=norm(model)
+    for(const original of d.querySelectorAll(':scope > ol,:scope > ul,:scope > p,:scope > blockquote')){
+     if(original.querySelector('button,input,svg,math,a,details'))continue
+     const t=norm(original)
+     if(t.length>8&&answer.includes(t))original.style.setProperty('display','none','important')
+    }
    }
    if(node.matches('.whyPrompt'))hide(node)
    node.querySelectorAll('.whyPrompt').forEach(hide)

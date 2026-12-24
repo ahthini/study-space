@@ -10,6 +10,26 @@ function panel(title,content){
  box.scrollTop=0
  return box
 }
+// Reveal the answer visually and in text; never called for unsubmitted timed mocks.
+function markChoices(buttons,selected,correct,valueOf=b=>b.textContent){
+ for(const b of buttons){
+  const value=valueOf(b),right=value===correct,picked=value===selected
+  b.disabled=true
+  b.classList.toggle('yes67',right)
+  b.classList.toggle('no67',picked&&!right)
+  if(right)b.textContent='✓ '+value+(picked?' · Your answer':' · Correct answer')
+  else if(picked)b.textContent='✕ '+value+' · Your answer'
+  else b.textContent=value
+ }
+}
+function answerFeedback(answer,reason,ok,earned=0){
+ const a=String(answer).trim(),why=String(reason||'').trim()
+ const lead=ok?'Correct.'+(earned?' +'+earned+' XP.':''):'Not quite. The correct option is highlighted.'
+ // An earlier bank used a literal repeat as feedback; omit only exact repetitions.
+ const norm=x=>String(x).replace(/[.!?]+$/,'').trim().toLowerCase()
+ const explanation=norm(why)===norm(a)||norm(why.replace(/^Key distinction:\s*/i,''))===norm(a)?'':why
+ return lead+(explanation?' '+explanation:'')
+}
 function recap(m,r=-1){
  const list=revisionData.summaries[m]
  const html=list.map(([title,idea,rule,detail,q,a],i)=>r>=0&&i!==r?'':`
@@ -46,7 +66,7 @@ function feed(count=5,module=-1,only=null){
  const last=get('quickLast',-1)
  // IDs 0–31 are the original weekly cards, also used by adaptive revision.
  const cards=[]
- revisionData.cards.concat(revisionData.quick).forEach(([q,a,b,why],id)=>{
+ revisionData.cards.concat(revisionData.quick).forEach(([q,a,b,why,third],id)=>{
   const week=id<32?id:Math.floor((id-32)/19)
   const m=week<10?0:week<21?1:2,r=week-[0,10,21][m]
   if(!profile.modules.includes(m)||only&&!only.includes(week))return
@@ -56,7 +76,7 @@ function feed(count=5,module=-1,only=null){
   // Light weighting keeps today's topics in the mix without monopolising it.
   const score=Math.random()+(eve.includes(m) ? 0.15:0)+(old&&!old.ok ? 0.1:0)+
    (scheduled.some(x=>x.date===today&&x.id===m+'-'+r) ? 0.08:0)-(age===0 ? 0.25:0)
-  cards.push({m,r,q,a,b,why,id,score,age})
+  cards.push({m,r,q,a,b,why,third,id,score,age})
  })
  if(cards.length&&cards.every(c=>seen.has(c.id)))seen.clear()
  cards.sort((a,b)=>Number(seen.has(a.id))-Number(seen.has(b.id))||
@@ -70,7 +90,8 @@ function feed(count=5,module=-1,only=null){
  }
  let limit=Math.min(count,cards.length)
  function draw(i){
-  const c=cards[i],opts=Math.random()<.5?[c.a,c.b]:[c.b,c.a]
+  const c=cards[i],opts=[c.a,c.b,...(c.third?[c.third]:[])]
+  for(let k=opts.length-1;k>0;k--){const j=Math.floor(Math.random()*(k+1));[opts[k],opts[j]]=[opts[j],opts[k]]}
   if(seen.has(c.id))seen.clear()
   seen.add(c.id)
   ls[rotation]=JSON.stringify([...seen])
@@ -78,8 +99,8 @@ function feed(count=5,module=-1,only=null){
   const box=panel('Revision feed · '+(i+1)+' / '+limit,`${menu}
   <article><em>${names[c.m]} · ${weekName(c.m,c.r)}</em><h3>${esc(c.q)}</h3>
   ${opts.map((s,j)=>'<button class=choice53 data-choice="'+j+'">'+esc(s)+'</button>').join('')}
-  <p id=feedback53 role=status>${c.age?'First try today · 10 XP for a correct answer':'Practice only · already attempted today'}</p>
-  <button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button> <button id=review53>Review week</button> <button id=lesson54>Read lesson</button></article>`)
+  <p id=feedback53 role=status>Foundation · first independent success 5 XP; eligible delayed recovery 15 XP</p>
+  <div class=feedActions53><button id=next53 disabled>${i+1===limit?'Finish':'Next card →'}</button><button id=review53>Review week</button><button id=lesson54>Read lesson</button></div></article>`)
   if(only)$('subject53').hidden=true
  $('subject53').value=module
   $('subject53').onchange=e=>feed(count,+e.target.value)
@@ -90,14 +111,13 @@ function feed(count=5,module=-1,only=null){
   $('review53').onclick=()=>recap(c.m,c.r)
   box.querySelectorAll('[data-choice]').forEach(b=>b.onclick=()=>{
    box.querySelectorAll('[data-choice]').forEach(v=>v.disabled=true)
+   mastery2.ensure()
    const ok=opts[b.dataset.choice]===c.a,day=iso(new Date())
    const fresh=!recalls().some(x=>x.id===c.id&&iso(new Date(x.at))===day)
    if(fresh)ls['recall53/'+day+'/'+c.id]=JSON.stringify({id:c.id,at:Date.now(),ok})
-   $('feedback53').textContent=(ok?(fresh?'Correct · +10 XP. ':'Correct. '):'Answer — '+c.a+'. ')+c.why
-   b.classList.add(ok?'yes67':'no67')
-   b.prepend(ok?'✓ ':'✕ ')
-   b.append(' · Your answer')
-   learning66.log(c.m,c.r,'feed'+c.id,ok,'Recall')
+   const earned=learning66.log(c.m,c.r,'feed'+c.id,ok,'Recall',false,{difficulty:'Foundation',verified:true,source:'Recall'})
+   $('feedback53').textContent=answerFeedback(c.a,c.why,ok,earned)
+   markChoices(box.querySelectorAll('[data-choice]'),opts[b.dataset.choice],c.a,v=>opts[v.dataset.choice])
    if(i+1===limit&&limit<cards.length){
     const more=document.createElement('button')
     more.textContent='Another question →'
@@ -121,7 +141,7 @@ function forecast(today,earned,remaining,planSlots=scheduled){
  for(const x of planSlots){
   const groups=x.bonus?[]:revisionData.groups[x.m+'/'+x.r]||[]
   const left=groups.reduce((n,[id,size])=>n+Math.max(0,size-(activity.get(id)||0)),0)
-  const value=25+(!x.bonus&&!full[x.id]?100:0)+10*Math.floor(.375*left)
+  const value=10+5*Math.floor(.375*left)
   dates.add(x.date)
   if(x.date===today){
    available+=value
@@ -136,10 +156,11 @@ function revisionUI(all,today,queue){
  const remaining=Math.max(0,Math.round(thresholds31.at(-1)*profile.modules.reduce((n,m)=>n+[.16,.39,.45][m],0))-xp())
  const f=forecast(today,earned,remaining)
  const coach=$('coach')
- const pace=!remaining?'Level 25 reached':f.short?'Estimated gap of '+f.short+' XP. Try daily recall or more first attempts.':'On track for level 25 at the estimated pace.'
+ const pace=!remaining?'Level 25 reached · keep your mastery fresh.':'XP is a study motivator. Prioritise independent answers, delayed recovery and exam readiness over reaching level 25 by a date.'
  coach.insertAdjacentHTML('beforeend',`<div class="bar53"><button class=primary id=one53>Quick practice</button><button id=exam97>Exam-style practice</button><button id=stats97>Revision insights</button><button id=tools99>Revision tools</button></div>
  <div class=xp55><strong>Daily XP goal · ${earned} / ${f.target} XP</strong> · ${pace} <p>${remaining} XP to level 25 · ${f.days} scheduled days left</p>
- ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>25 XP per session, 100 for completing all workbook sections and 10 per correct first try. Estimates assume you try half the unanswered questions at 75% accuracy. Bonuses and recall are extra. The target adapts to remaining work.</small></div>`)
+ ${f.rows.map(t=>'<p>'+esc(t)+'</p>').join('')}<small>10 XP per first completed session; first independent correct answers earn 5/10/20 XP by difficulty. Delayed mistake recovery: 15 XP; exam-ready topic: 30 XP; qualifying reviewed mock: 50 XP. Estimate uses remaining foundation opportunities only; XP does not predict exam marks.</small></div>`)
+ learningPath2.install()
  $('stats97').onclick=()=>growth.insights(profile.modules[0])
  $('exam97').onclick=()=>examBank.open()
  $('one53').onclick=()=>feed(1)
@@ -163,24 +184,69 @@ function revisionUI(all,today,queue){
  }
  enableDrag()
 }
+// Visual thinking state shared by inline workbook help and the Ask Pip dialog.
+function pipThought53(host,busy){
+ if(!host)return
+ const doc=host.ownerDocument
+ if(!doc.getElementById('pipThoughtStyle53')){
+  const style=doc.createElement('style');style.id='pipThoughtStyle53'
+  style.textContent=`
+   .pipThoughtActive53{position:relative!important;display:inline-flex!important;align-items:flex-end!important;justify-content:flex-start!important;width:68px!important;height:62px!important;flex:0 0 68px!important;vertical-align:middle;overflow:visible!important}
+   .pipThoughtActive53 .pipFace{width:48px!important;height:48px!important;display:block!important;flex:none}
+   .pipClouds53{position:absolute;inset:0;pointer-events:none;overflow:visible;z-index:2}
+   .pipClouds53 span{position:absolute;display:block;border-radius:50%;background:#d5fff1;border:1px solid #387c72;box-shadow:0 0 0 1px #b9eddd44;opacity:.9;animation:pipFloatCloud53 1.8s ease-in-out infinite}
+   .pipClouds53 span:nth-child(1){width:7px;height:7px;left:39px;top:26px;animation-delay:0s}
+   .pipClouds53 span:nth-child(2){width:12px;height:12px;left:47px;top:14px;animation-delay:.18s}
+   .pipClouds53 span:nth-child(3){width:19px;height:14px;left:49px;top:0;animation-delay:.36s;box-shadow:0 0 0 1px #b9eddd44,5px 1px 0 -2px #d5fff1}
+   .pipThinkingLine53{display:flex;align-items:center;gap:10px;min-height:62px;line-height:1.35;font-weight:600}
+   @keyframes pipFloatCloud53{0%,100%{opacity:.55;transform:translateY(2px) scale(.88)}50%{opacity:1;transform:translateY(-4px) scale(1.12)}}
+   @media(prefers-reduced-motion:reduce){.pipClouds53 span{animation:none!important;opacity:1;transform:none}}
+  `;doc.head.append(style)
+ }
+ host.classList.toggle('pipThoughtActive53',busy)
+ let clouds=host.querySelector(':scope>.pipClouds53')
+ if(busy&&!clouds){
+  clouds=doc.createElement('span');clouds.className='pipClouds53';clouds.setAttribute('aria-hidden','true')
+  for(let i=0;i<3;i++)clouds.append(doc.createElement('span'))
+  host.append(clouds)
+ }else if(!busy)clouds?.remove()
+}
+function pipStepAnswer53(panel){
+ const steps=[...panel.querySelectorAll(':scope>.whyStep,:scope>p')].filter(x=>x.classList.contains('whyStep')||/^\s*Step\s+\d+/i.test(x.textContent))
+ const work=panel.querySelectorAll('.whyWork>li')
+ const q=panel.querySelector('.whyPrompt')?.textContent||''
+ const answer=panel.querySelector('.model24,.whyResult')
+ const calculation=/\b(calculate|compute|evaluate|derive|solve|multiply|divide|subtract|add|how (?:many|far|much)|find (?:the |a )?(?:value|distance|area|probability|output|result|gradient|rate)|new address)\b/i.test(q)
+ const answerText=answer?.textContent||''
+ const combined=[answerText,...steps.map(x=>x.textContent)].join(' ')
+ const numericWork=/[0-9]\s*[+×÷−*/]\s*[-−]?[0-9]/.test(combined)&&combined.includes('=')
+ const explicitProcedure=steps.filter(x=>/^Step\s+\d+/i.test(x.textContent)&&/\b(find|calculate|compute|substitute|evaluate|derive|solve|update|multiply|divide|subtract|add|measure|recover|apply|transform|trace the example values|put the values)\b/i.test(x.querySelector('b,strong')?.textContent||'')).length>1
+ const mathematical=!!(panel.querySelector('math,.katex,.formula')||/[0-9]\s*[+×÷=−/]|[√∑]/.test(combined))
+ return numericWork||(calculation&&mathematical)||((explicitProcedure||work.length>1)&&mathematical)
+}
 function attachPip(doc,x){
  if(!doc.body||x.url.endsWith('.pdf'))return
+ let alive=true
+ const busyCards=new Set()
  function add(p){
   if(p.querySelector('.pip53'))return
-  const b=doc.createElement('button');b.className='pip53';b.type='button';b.textContent='Ask Pip to explain each step'
-  const out=doc.createElement('div');out.setAttribute('role','status');out.style.cssText='white-space:pre-wrap;line-height:1.65;margin-top:12px'
+  const steps=pipStepAnswer53(p)
+  const b=doc.createElement('button');b.className='pip53';b.type='button';b.textContent=steps?'Ask Pip to explain each step':'Ask Pip to explain this answer'
+  const out=doc.createElement('div');out.className='pipReply53';out.setAttribute('role','status');out.hidden=true
   b.onclick=async()=>{
+   if(b.disabled||!alive)return
    const context=p.cloneNode(true)
-   context.querySelectorAll('.pip53,[role=status]').forEach(n=>n.remove())
-   b.disabled=true
-   out.innerHTML='<span class="pipThinking" style="display:inline-block;width:50px;vertical-align:middle">'+pet(xp())+'</span> Pip is thinking…'
-   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)out.firstChild.animate([{transform:'rotate(-7deg)'},{transform:'rotate(7deg)'}],{duration:650,direction:'alternate',iterations:Infinity})
+   context.querySelectorAll('.pip53,.pipReply53,[role=status]').forEach(n=>n.remove())
+   b.disabled=true;out.hidden=false;busyCards.add(out);p.setAttribute('aria-busy','true')
+   if(typeof offlineStudy!=='undefined'&&offlineStudy.ready()&&!offlineStudy.canConnect()){out.textContent='Live Pip needs your Mac online. The written walkthrough is still available offline.';busyCards.delete(out);p.removeAttribute('aria-busy');b.disabled=false;return}
+   out.innerHTML='<div class="pipThinkingLine53"><span class="pipThinking">'+pet(0,1)+'</span><span>Pip is thinking…</span></div>'
+   const avatar=out.querySelector('.pipThinking');avatar.querySelectorAll('.love,.happy,.pipArm').forEach(el=>el.remove());pipThought53(avatar,true)
    try{
     if(pipHelp.pixel.test(context.querySelector('.whyPrompt')?.textContent||'')){pipHelp.pixels(out);return}
-    const reply=await api('/ask',{context:x.title+' '+context.textContent.trim().slice(0,2200),question:'Give a concise model answer, then explain each step, defining every symbol and tracing each value. Explain why and check the result. Do not repeat these instructions.'})
-    pipHelp.render(out,reply.answer)
-   }catch{out.textContent='Pip could not connect. Check your local tutor. The written walkthrough is still available.'}
-   finally{b.disabled=false}
+    const reply=await api('/ask',{context:x.title+' '+context.textContent.trim().slice(0,2200),question:steps?'Give a concise model answer, then explain each step, defining every symbol and tracing each value. Explain why and check the result. Do not repeat these instructions.':'Explain this answer clearly in plain language. Explain why it is correct and how the key concept applies to this question. Give a short example only if it helps; do not invent calculation steps or repeat these instructions.'})
+    if(alive&&p.isConnected)pipHelp.render(out,reply.answer)
+   }catch{if(alive&&p.isConnected)out.textContent='Pip could not connect. Check your local tutor. The written walkthrough is still available.'}
+   finally{busyCards.delete(out);if(alive&&p.isConnected){b.disabled=false;p.removeAttribute('aria-busy');out.querySelector('.pipThinkingLine53')?.remove();out.hidden=!out.textContent.trim()}}
   }
   p.append(b,out)
  }
@@ -192,7 +258,7 @@ function attachPip(doc,x){
  scan(doc.body)
  const obs=new MutationObserver(list=>list.forEach(change=>change.addedNodes.forEach(scan)))
  obs.observe(doc.body,{childList:true,subtree:true})
- doc.defaultView.addEventListener('pagehide',()=>obs.disconnect(),{once:true})
+ doc.defaultView.addEventListener('pagehide',()=>{alive=false;obs.disconnect();for(const out of busyCards){out.replaceChildren();out.hidden=true}busyCards.clear()},{once:true})
 }
 function initRevision(){
  const light=document.createElement('button')

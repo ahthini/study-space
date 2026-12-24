@@ -3,9 +3,10 @@ const timesFor=x=>x.bonus?'60–90':ranges[x.m].split(' ')[x.r]
 const palette=[['Midnight',1],['Forest',5],['Ocean',10],['Plum',15],['Sunset',20],['Final glow',25]]
 const ls=localStorage
 const get=(k,f={})=>JSON.parse(ls.getItem(k)||'null')??f
-function xp(){
+function legacyXP(){
  return recallXP()+(profile.carryXP||0)+Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
 }
+function xp(){return mastery2.total(legacyXP())}
 let toastTimer
 function notify(text){
  $('toast').textContent=text;$('toast').hidden=false
@@ -129,9 +130,9 @@ function initSpace(){
  $('lab44').onclose=()=>{if(profile&&$('setup').hidden)render()}
  $('book').onload=()=>{
  const doc=$('book').contentDocument
- if(!doc)return
- const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:guides(profile).find(t=>doc.location.pathname.endsWith('/'+t.url))
- if(!x)return
+ if(!doc?.location||!$('reader').open)return
+ const x=current&&doc.location.pathname.endsWith('/'+current.url)?current:[...guides(profile),...practiceSets().filter(t=>profile.modules.includes(t.m))].find(t=>doc.location.pathname.endsWith('/'+t.url))
+ if(!x){$('finish').hidden=true;return}
  current=x
  growth.begin(x)
  readerTools(doc)
@@ -147,6 +148,8 @@ function initSpace(){
  attachPip(doc,x)
  $('notes64').onclick=()=>studyTools.notebook()
  studyTools.attach(doc,x)
+ workbookObjectives.attach(doc,x)
+ workbookFocus.attach(doc,x)
  paper98.attach(doc,x)
  examBank.attach(doc,x)
  if(x.bonus)return
@@ -177,22 +180,8 @@ function initSpace(){
  $('guide').insertAdjacentHTML('beforeend',' <button id=forget>Forget remembered questions</button>')
  $('forget').onclick=()=>{ls.removeItem('pipNotes');$('forget').textContent='Questions cleared'}
  $('reader').addEventListener('close',()=>{if(profile&&$('setup').hidden)render()})
- $('export').onclick=()=>{
- const a=document.createElement('a')
- a.href=URL.createObjectURL(new Blob([JSON.stringify({format:'study-space-1',values:snapshot()})],{type:'application/json'}))
- a.download='study-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
- }
- $('restore').onchange=async()=>{
- try{
- const {format,values}=JSON.parse(await $('restore').files[0].text())
- const p=JSON.parse(values[store])
- if(format!=='study-space-1'||!p.modules.length||!p.modules.every(m=>[0,1,2].includes(m))||!Object.values(values).every(x=>typeof x==='string'))throw Error()
- if(!confirm('Replace this browser’s Study Space data? Only load a backup you created yourself.'))return
- const old={...ls}
- try{ls.clear();if(old[marker])ls[marker]=old[marker];for(const [k,v] of Object.entries(values))ls.setItem(k,v)}catch(err){ls.clear();if(old[marker])ls[marker]=old[marker];for(const [k,v] of Object.entries(old))ls.setItem(k,v);throw err}
- location.reload()
- }catch{alert('Unable to restore this backup.')}
- }
+ $('export').onclick=()=>studyBackup.exportBackup($('export'))
+ $('restore').onchange=async()=>{await studyBackup.restoreFile($('restore').files[0]);$('restore').value=''}
  let duration=Number(ls.duration66)||25,rest=false,left=duration*60,end=0
  $('phase').insertAdjacentHTML('afterend','<label>Focus minutes <input id=duration66 type=number min=1 max=120 style="width:6em"></label>')
  const minutes=$('duration66')
@@ -220,12 +209,51 @@ function initSpace(){
  $('reset').onclick=()=>{end=0;left=rest?300:duration*60;tick()}
  $('change').onclick=()=>{rest=!rest;$('reset').click()}
  tick();setInterval(tick,500)
+ let pipCapability=null,pipCapabilitySeq=0
+ const status=document.createElement('div');status.id='pipCapabilityStatus';status.className='pipCapabilityStatus';status.setAttribute('aria-live','polite')
+ status.innerHTML='<p id="pipCapabilityText">Local tutor availability not checked.</p><button type="button" id="pipCapabilityRefresh">Check availability</button><button type="button" id="pipRemoveImage" hidden>Remove image</button>'
+ $('tutor').querySelector('.pipActions').before(status)
+ function updatePipLimit(){
+  const image=!!$('vision').files.length
+  const limit=image?(pipCapability?.visionQuestionLimit||800):(pipCapability?.textQuestionLimit||800)
+  $('question').maxLength=limit
+  $('pipRemoveImage').hidden=!image
+ }
+ async function refreshPipCapability(){
+  if(!navigator.onLine){pipCapability={text:false,vision:false,textQuestionLimit:500,visionQuestionLimit:800};$('vision').disabled=true;$('visual87').disabled=true;$('pipCapabilityText').textContent='Offline: live Pip needs your Mac. Written workbook explanations are still available.';updatePipLimit();return}
+  const seq=++pipCapabilitySeq
+  $('pipCapabilityRefresh').disabled=true
+  $('pipCapabilityText').textContent='Checking local tutor…'
+  try{
+   const caps=await api('/capabilities',{})
+   if(seq!==pipCapabilitySeq)return
+   if(typeof caps.text!=='boolean'||typeof caps.vision!=='boolean')throw Error()
+   pipCapability=caps
+   if(typeof offlineStudy!=='undefined')offlineStudy.connection(true)
+   $('vision').disabled=!caps.vision
+   $('visual87').disabled=!caps.vision||$('send').disabled
+   const txt=caps.text?'Text available ('+caps.textBackend+', local) · '+caps.textQuestionLimit+' question characters; '+caps.textContextLimit+' context characters.':'Text tutor unavailable. Open the local tutor or set up Ollama.'
+   const image=caps.vision?'Image tutor available.':'Image tutor unavailable. Start Ollama with the optional gemma3:4b model to attach a picture.'
+   $('pipCapabilityText').textContent=txt+' '+image
+   updatePipLimit()
+  }catch{
+   if(seq!==pipCapabilitySeq)return
+   pipCapability=null;$('vision').disabled=false;$('visual87').disabled=false
+   $('pipCapabilityText').textContent='Tutor status unavailable. Text uses the local service; image requires the optional local vision model. Reopen the updated app and check again.'
+   updatePipLimit()
+  }finally{if(seq===pipCapabilitySeq)$('pipCapabilityRefresh').disabled=false}
+ }
+ $('pipCapabilityRefresh').onclick=refreshPipCapability
+ $('vision').addEventListener('change',updatePipLimit)
+ $('pipRemoveImage').onclick=()=>{$('vision').value='';updatePipLimit()}
  let request87=0
  function pipBusy(busy){
   const head=$('tutor').querySelector('.pipHead')
   head.classList.toggle('thinking',busy)
+  pipThought53(head.querySelector('[data-pip]'),busy)
   head.querySelector('h2').textContent=busy?'Pip is thinking…':'Ask Pip'
   $('tutor').querySelectorAll('.pipShortcuts button,#send').forEach(b=>b.disabled=busy)
+  $('visual87').disabled=busy||pipCapability?.vision===false
   if(busy){
    $('tutor').querySelector('.pipShortcuts').open=false
    $('reply').textContent=''
@@ -239,7 +267,7 @@ function initSpace(){
   if(!e.repeat)$('send').click()
  }
  $('visual87').onclick=()=>{
-  if($('send').disabled)return
+  if($('send').disabled||pipCapability?.vision===false)return
   if(!$('vision').files.length){$('reply').textContent='Choose a picture first. You can also paste a screenshot into the question box.';$('vision').click();return}
   if(!$('question').value.trim())$('question').value='Explain the diagram. Identify the labels and axes, trace one example and explain what it shows. Say if anything is unreadable.'
   $('send').click()
@@ -247,8 +275,9 @@ function initSpace(){
  $('question').onpaste=e=>{
   const file=[...e.clipboardData.files].find(f=>/^image\/(png|jpeg|webp)$/.test(f.type))
   if(!file)return
+  if(pipCapability?.vision===false){e.preventDefault();$('reply').textContent='Image tutor is not available. Check the local vision model first.';return}
   e.preventDefault()
-  const transfer=new DataTransfer();transfer.items.add(file);$('vision').files=transfer.files
+  const transfer=new DataTransfer();transfer.items.add(file);$('vision').files=transfer.files;updatePipLimit()
  }
  let selected87=''
  $('ask').onpointerdown=()=>{selected87=$('book').contentDocument?.getSelection()?.toString().trim()||selected87}
@@ -256,9 +285,9 @@ function initSpace(){
  const doc=$('book').contentDocument
  $('ref').textContent=(selected87||doc?.getSelection()?.toString()||doc?.title||current.title).slice(0,1200)
  selected87=''
- $('reply').textContent='Uses your own local Ollama model. See How to for setup.'
+ $('reply').textContent='Ask a question using your local tutor. No cloud model is selected by Study Space.'
  $('vision').value='';$('remember').checked=false
- $('question').value='';open('tutor');$('tutor').scrollTop=0;$('question').focus()
+ $('question').value='';open('tutor');$('tutor').scrollTop=0;$('question').focus();refreshPipCapability()
  }
  $('tutor').querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{
  if($('send').disabled)return
@@ -271,6 +300,9 @@ function initSpace(){
  }
  $('send').onclick=async()=>{
  if(!$('question').value.trim()&&!$('vision').files.length)return
+ if($('vision').files.length&&pipCapability?.vision===false){$('reply').textContent='The image tutor is unavailable. Remove the image to ask a text question, or start the optional model.';return}
+ updatePipLimit();if($('question').value.length>$('question').maxLength){$('reply').textContent='Please shorten your question to '+$('question').maxLength+' characters before sending.';return}
+ if(typeof offlineStudy!=='undefined'&&offlineStudy.ready()&&!offlineStudy.canConnect()){ $('reply').textContent='Live Pip needs the Mac online. Use the written workbook explanations while offline, or check availability after reconnecting.';return }
  const seq87=++request87,topic87=current,ref87=$('ref').textContent
  pipBusy(true)
  try{
@@ -287,13 +319,13 @@ Euclidean distance measures the straight-line gap. Cosine similarity compares di
  }else if(!image&&pipHelp.pixel.test(ref87)&&question.startsWith('Show a different worked example.')){
   pipHelp.pixels($('reply'))
  }else{
- const result=await api('/ask',{context:contextFor(topic87)+'\n'+ref87,question:question+'\nUse short numbered steps. For matrices use LaTeX bmatrix. Check row and column indices. Do not repeat the question.',image})
+ const result=await api('/ask',{context:ref87+'\n'+contextFor(topic87),question,image})
  if(seq87!==request87)return
  pipHelp.render($('reply'),result.answer)
  }
  $('reply').scrollIntoView({block:'start'})
  if($('remember').checked&&current){const notes=get('pipNotes');notes[current.id]=question.slice(0,400);ls.pipNotes=JSON.stringify(notes)}
- }catch{if(seq87!==request87)return;$('reply').textContent='Check the image and local model. Text needs qwen2.5:1.5b and Vision needs gemma3:4b. Open from the launcher to connect.'}
+ }catch{if(seq87!==request87)return;$('reply').textContent=$('vision').files.length?'The image tutor could not answer. Check the optional local vision model or remove the image.':'The local text tutor could not answer. Check availability or reopen Study Space. Your revision material remains available.'}
  finally{if(seq87===request87){pipBusy(false)}}
  }
 }

@@ -59,6 +59,224 @@ const studyTools=(()=>{
    node.classList.add('found64');setTimeout(()=>node.classList.remove('found64'),2200)
   },200)
  }
+ // Scoped section-quiz keyword hints and an independent weekly dictionary quiz.
+ function attachKeywords(d,x,make){
+  const eligible=!x.bonus&&/Week_\d+_Revision_Guide\.html$/i.test(x.url)
+  if(!eligible)return {helped:()=>false}
+  const cleanText=n=>(n?.textContent||'').replace(/\s+/g,' ').trim()
+  const normalize=s=>String(s||'').toLocaleLowerCase().replace(/\s+/g,' ').trim()
+  const local=new Map(),all=new Map()
+  const add=(map,word,def)=>{
+   word=String(word||'').trim();def=String(def||'').trim()
+   if(word.length>=2&&def.length>8&&!map.has(normalize(word)))map.set(normalize(word),{word,def})
+  }
+  const dictionary=d.querySelector('#dictionary,[data-title="Dictionary"]')||[...d.querySelectorAll('section')].find(n=>/^Dictionary\b/i.test(cleanText(n.querySelector('h2'))))
+  if(dictionary){
+   for(const table of dictionary.querySelectorAll('table')){
+    if(!/^Word$|^Term$|^Keyword$/i.test(cleanText(table.querySelector('thead th'))))continue
+    for(const row of table.querySelectorAll('tbody tr')){
+     const cells=row.querySelectorAll(':scope>td,:scope>th')
+     if(cells.length>=2)add(local,cleanText(cells[0]),cleanText(cells[1]))
+    }
+   }
+   for(const entry of dictionary.querySelectorAll('.glossary-entry'))add(local,cleanText(entry.querySelector('dt')),cleanText(entry.querySelector('dd')))
+  }
+  // The last two Ethics guides store the week's words in their own local unit.
+  const late=d.querySelector('dialog#dict')
+  if(late)for(const script of d.scripts){
+   const data=script.textContent.match(/const unit\s*=\s*(\{[\s\S]*\})\s*;\s*$/)
+   if(data)try{for(const [word,def] of Object.entries(JSON.parse(data[1]).words||{}))add(local,word,def)}catch{}
+  }
+  // Shared dictionary: current module meanings first; current-week glossary wins.
+  for(const script of d.scripts){
+   const match=script.textContent.match(/^const terms=(\[.*\]),mod=/m)
+   if(match)try{for(const row of JSON.parse(match[1]))if(Number(row[2])===x.m)add(all,row[0],row[1])}catch{}
+  }
+  for(const [key,row] of local)all.set(key,row)
+  const keys=[...all.keys()].sort((a,b)=>b.length-a.length)
+  const pattern=keys.length?new RegExp('(?<![\\p{L}\\p{N}_])(?:'+keys.map(t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|')+')(?![\\p{L}\\p{N}_])','giu'):null
+  const css=make('style','',`
+   .quizKeywordSS{cursor:pointer;text-decoration:underline dotted;text-underline-offset:.2em;color:inherit;border-radius:3px}
+   .quizKeywordSS:focus-visible,.quizKeywordSS[aria-expanded=true]{outline:2px solid var(--subject64,#79bdff);outline-offset:2px}
+   .quizKeywordDisabledSS{pointer-events:none!important;text-decoration:none!important;cursor:inherit!important}
+   .quizKeywordTipSS{position:fixed;z-index:2147483646;max-width:min(350px,calc(100vw - 20px));max-height:45vh;overflow:auto;background:var(--ss-panel,#232741);color:var(--ss-ink,#f2f3ff);padding:13px 15px;border:1px solid var(--subject64,#79bdff);border-radius:12px;box-shadow:0 8px 26px #0006;font:15px/1.5 system-ui}
+   .quizKeywordTipSS[hidden],.dictionaryQuizSS [hidden]{display:none!important}
+   .quizKeywordTipSS button{display:block;margin-top:8px;padding:6px 10px}
+   .dictionaryQuizSS{border:1px solid var(--line,#59617e);border-radius:14px;padding:14px;margin:12px 0;background:var(--ss-panel,#20253a);color:var(--ss-ink,#eef3ff);line-height:1.55}
+   .dictionaryQuizSS h3,.dictionaryQuizSS p{margin:6px 0 10px}
+   .dictionaryQuizSS .dictActionsSS{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+   .dictionaryQuizSS .dictChoicesSS{display:grid;gap:8px}
+   .dictionaryQuizSS button{font:inherit;min-height:42px;white-space:normal;text-align:left;padding:9px 12px;border-radius:10px;border:1px solid var(--line,#59617e);background:transparent;color:inherit}
+   .dictionaryQuizSS button:not(:disabled){cursor:pointer}
+   .dictionaryQuizSS button.dictCorrectSS{border-color:#62d9a5;background:#234e43;color:#f4fff8}
+   .dictionaryQuizSS button.dictWrongSS{border-color:#ff998f;background:#513637;color:#fff4f3}
+   .dictionaryQuizSS progress{width:100%;accent-color:var(--subject64,#79bdff)}
+   @media print{.dictionaryQuizSS,.quizKeywordTipSS{display:none!important}.quizKeywordSS{text-decoration:none}}
+  `);d.head.append(css)
+  const selector='.mcqitem,.studybox .question,.quiz-item,.q,.livequiz .challenge'
+  const scope=card=>{
+   if(card.matches('.livequiz .challenge')){
+    const heading=cleanText(card.closest('.livequiz')?.previousElementSibling)
+    return heading==='Check your judgement'&&/^q\d+_\d+$/.test(card.id)&&card.closest('section')?.id!=='quiz'
+   }
+   if(card.matches('.mcqitem')){
+    const host=card.closest('.mcq')
+    return cleanText(host?.querySelector(':scope>.eyebrow'))==='Section quiz'
+   }
+   if(card.matches('.studybox .question')){
+    const h=cleanText(card.closest('.studybox')?.querySelector(':scope>h3'))
+    return /^Check your understanding\b/i.test(h)&&/^lesson-\d+$/.test(card.closest('section')?.id||'')
+   }
+   if(card.matches('.q')){
+    const h=cleanText(card.closest('.questions')?.previousElementSibling)
+    return /^Check your understanding$/i.test(h)&&/^lesson\d+$/.test(card.closest('section')?.id||'')
+   }
+   // Ethics' separate retrieval quiz is cumulative, deliberately excluded.
+   return false
+  }
+  const stemNodes=card=>[...card.querySelectorAll(card.matches('.mcqitem')?':scope>strong,:scope>p':card.matches('.studybox .question')?':scope>b':card.matches('.q')?':scope>p':card.matches('.livequiz .challenge')?':scope>h4':':scope>fieldset>legend')]
+  const assisted=new Set(),cue=card=>card?.dataset.cue||stemNodes(card).map(cleanText).join(' ')
+  let anchor=null
+  const tip=make('div','quizKeywordTipSS','');tip.hidden=true;tip.setAttribute('role','dialog');tip.setAttribute('aria-label','Keyword definition');d.body.append(tip)
+  const dismiss=()=>{tip.hidden=true;anchor?.setAttribute('aria-expanded','false');anchor=null}
+  function show(hit){
+   const card=hit.closest(selector);if(!card||!scope(card))return
+   const term=all.get(hit.dataset.quizTerm);if(!term)return
+   assisted.add(cue(card));const same=hit===anchor&&!tip.hidden;dismiss();if(same)return
+   anchor=hit;anchor.setAttribute('aria-expanded','true')
+   const close=make('button','','Close definition');close.onclick=()=>{dismiss();hit.focus({preventScroll:true})}
+   tip.replaceChildren(make('strong','',term.word),make('p','',term.def),close);tip.hidden=false
+   const box=hit.getBoundingClientRect(),win=d.defaultView
+   tip.style.left=Math.max(6,Math.min(win.innerWidth-tip.offsetWidth-6,box.left))+'px'
+   tip.style.top=Math.max(6,box.bottom+tip.offsetHeight+12<win.innerHeight?box.bottom+6:box.top-tip.offsetHeight-6)+'px'
+  }
+  function decorate(){
+   for(const hit of d.querySelectorAll('.dictionaryQuizSS [data-why-term]')){
+    hit.classList.add('quizKeywordDisabledSS');hit.tabIndex=-1;hit.removeAttribute('role');hit.removeAttribute('aria-label');hit.removeAttribute('aria-expanded')
+   }
+   for(const card of d.querySelectorAll(selector)){
+    const allowed=scope(card),stems=stemNodes(card)
+    // Existing native decorators must not reveal definitions in choices or cumulative quiz stems.
+    for(const hit of card.querySelectorAll('[data-why-term]')){
+     if(allowed&&stems.some(n=>n.contains(hit))){
+      const term=all.get(normalize(hit.dataset.whyTerm))
+      if(term){
+       hit.removeAttribute('data-why-term');hit.dataset.quizTerm=normalize(term.word);hit.classList.add('quizKeywordSS');hit.classList.remove('quizKeywordDisabledSS')
+       hit.tabIndex=0;hit.setAttribute('role','button');hit.setAttribute('aria-label','Define '+hit.textContent);hit.setAttribute('aria-expanded','false')
+      }
+      continue
+     }
+     hit.classList.add('quizKeywordDisabledSS');hit.tabIndex=-1;hit.removeAttribute('role');hit.removeAttribute('aria-label');hit.removeAttribute('aria-expanded')
+    }
+    if(!allowed||!pattern)continue
+    for(const stem of stems){
+     if(stem.dataset.keywordScannedSS)continue
+     stem.dataset.keywordScannedSS='yes'
+     const walker=d.createTreeWalker(stem,d.defaultView.NodeFilter.SHOW_TEXT),nodes=[],used=new Set()
+     while(walker.nextNode())if(!walker.currentNode.parentElement.closest('button,label,input,output,.feedback,math,svg,[data-why-term],[data-quiz-term]'))nodes.push(walker.currentNode)
+     for(const node of nodes){
+      let i=0,frag
+      for(const match of node.data.matchAll(pattern)){
+       const term=all.get(normalize(match[0]))
+       if(!term||used.has(normalize(term.word))||(/^[A-Z]{2,5}$/.test(term.word)&&match[0]!==term.word))continue
+       used.add(normalize(term.word));frag??=d.createDocumentFragment()
+       const span=make('span','quizKeywordSS',match[0]);span.dataset.quizTerm=normalize(term.word)
+       span.tabIndex=0;span.setAttribute('role','button');span.setAttribute('aria-label','Define '+match[0]);span.setAttribute('aria-expanded','false')
+       frag.append(node.data.slice(i,match.index),span);i=match.index+match[0].length
+      }
+      if(frag){frag.append(node.data.slice(i));node.replaceWith(frag)}
+     }
+    }
+   }
+  }
+  d.addEventListener('click',e=>{
+   const hit=e.target.closest('.quizKeywordSS')
+   if(hit){e.preventDefault();e.stopPropagation();show(hit)}
+   else {const native=e.target.closest('[data-why-term]'),card=native?.closest(selector);if(card&&scope(card)&&stemNodes(card).some(n=>n.contains(native)))assisted.add(cue(card));if(!tip.contains(e.target))dismiss()}
+  },true)
+  d.addEventListener('keydown',e=>{
+   const hit=e.target.closest?.('.quizKeywordSS')
+   if(hit&&['Enter',' '].includes(e.key)){e.preventDefault();e.stopPropagation();show(hit)}
+   else if(['Enter',' '].includes(e.key)){const native=e.target.closest?.('[data-why-term]'),card=native?.closest(selector);if(card&&scope(card)&&stemNodes(card).some(n=>n.contains(native)))assisted.add(cue(card))}
+   else if(e.key==='Escape'&&anchor){e.preventDefault();anchor.focus({preventScroll:true});dismiss()}
+  },true)
+  d.defaultView.addEventListener('scroll',dismiss,{passive:true})
+  let timer
+  const observer=new MutationObserver(list=>{if(list.some(r=>[...r.addedNodes].some(n=>n.nodeType===1))){clearTimeout(timer);timer=setTimeout(decorate,50)}})
+  observer.observe(d.body,{childList:true,subtree:true});decorate()
+  // Separate practice progress, not exam readiness or independently earned XP.
+  const rows=[...local.values()]
+  const host=dictionary||late
+  if(host&&rows.length>=2){
+   const key='study64/dictionary-v1/'+x.m+'/'+x.r
+   let state={}
+   try{state=JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{}
+   if(!state.stats||typeof state.stats!=='object')state={stats:{},queue:[],i:0,mode:'term'}
+   const byKey=new Map(rows.map(r=>[normalize(r.word),r]))
+   state.queue=Array.isArray(state.queue)?state.queue.filter(k=>byKey.has(k)):[]
+   state.i=Math.max(0,Math.min(Number(state.i)||0,state.queue.length))
+   const save=()=>localStorage.setItem(key,JSON.stringify(state))
+   const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+   const panel=make('div','dictionaryQuizSS','');panel.dataset.dictionaryWeek=x.m+'-'+x.r
+   const title=make('h3','','Keyword quiz · this week')
+   const note=make('p','',''),meter=make('progress','','');meter.max=rows.length;meter.setAttribute('aria-label','Dictionary terms recalled')
+   const actions=make('div','dictActionsSS',''),content=make('div','dictQuestionSS','');panel.append(title,note,meter,actions,content)
+   const button=(holder,label,fn)=>{const b=make('button','',label);b.onclick=fn;holder.append(b);return b}
+   const start=(mode,missed=false)=>{
+    const allKeys=[...byKey.keys()],stats=state.stats
+    const pool=missed?allKeys.filter(k=>stats[k]&&stats[k].right===false):allKeys
+    state.mode=mode
+    state.queue=shuffle(pool).sort((a,b)=>Number(!!stats[a]?.right)-Number(!!stats[b]?.right)||Number(!!stats[a])-Number(!!stats[b])).slice(0,10)
+    state.i=0;state.pick=null;state.options=null;save();render()
+   }
+   function render(){
+    const mastered=rows.filter(row=>state.stats[normalize(row.word)]?.right).length
+    const seen=rows.filter(row=>state.stats[normalize(row.word)]).length
+    note.textContent=mastered+' / '+rows.length+' terms recalled correctly in your latest attempts · '+seen+' tried. Practice only; no exam score or XP change.'
+    meter.value=mastered
+    actions.replaceChildren();content.replaceChildren()
+    if(state.i>=state.queue.length){
+     button(actions,'Definition → keyword',()=>start('term'))
+     button(actions,'Keyword → definition',()=>start('definition'))
+     const missed=rows.filter(row=>state.stats[normalize(row.word)]?.right===false).length
+     if(missed)button(actions,'Retry '+missed+' missed',()=>start(state.mode,true))
+     if(state.queue.length)content.append(make('p','','Round complete. Start another round to cover remaining terms.'))
+     return
+    }
+    const k=state.queue[state.i],target=byKey.get(k),mode=state.mode==='definition'?'definition':'term'
+    if(!target){state.i=state.queue.length;state.pick=null;save();return render()}
+    content.append(make('small','','Question '+(state.i+1)+' of '+state.queue.length),make('p','',mode==='term'?'Which keyword matches this definition?':'Which definition matches this keyword?'),make('strong','',mode==='term'?target.def:target.word))
+    const choices=make('div','dictChoicesSS','');content.append(choices)
+    const promptVal=r=>mode==='term'?r.word:r.def
+    if(!Array.isArray(state.options)||!state.options.includes(k)){
+     const used=new Set([normalize(promptVal(target))]),distractors=[]
+     for(const r of shuffle(rows)){if(used.has(normalize(promptVal(r))))continue;used.add(normalize(promptVal(r)));distractors.push(normalize(r.word));if(distractors.length===3)break}
+     state.options=shuffle([k,...distractors]);save()
+    }
+    for(const option of state.options.filter(v=>byKey.has(v))){
+     const r=byKey.get(option),b=button(choices,promptVal(r),()=>{
+      if(state.pick!=null)return
+      state.pick=option;state.stats[k]={right:option===k,attempts:(state.stats[k]?.attempts||0)+1};save();render()
+     })
+     if(state.pick!=null){b.disabled=true;if(option===k)b.classList.add('dictCorrectSS');else if(option===state.pick)b.classList.add('dictWrongSS')}
+    }
+    if(state.pick!=null){
+     const feedback=make('p','', (state.pick===k?'Correct. ':'Review: ')+target.word+' — '+target.def);feedback.setAttribute('role','status');content.append(feedback)
+     button(actions,state.i+1===state.queue.length?'Finish round':'Next keyword',()=>{state.i++;state.pick=null;state.options=null;save();render()})
+    }
+    button(actions,'Back to modes',()=>{state.queue=[];state.i=0;state.pick=null;state.options=null;save();render()})
+   }
+   render()
+   const heading=host.querySelector('h2');if(heading)heading.after(panel);else host.prepend(panel)
+   const lex=d.querySelector('.whyLex')
+   if(lex&&dictionary){
+    const launch=make('button','','Quiz this week’s keywords');launch.onclick=()=>{lex.close();if(dictionary.id)d.defaultView.location.hash=dictionary.id;setTimeout(()=>panel.scrollIntoView({block:'start'}),100)}
+    lex.insertBefore(launch,lex.querySelector('input')||lex.firstChild)
+   }
+  }
+  d.defaultView.addEventListener('pagehide',()=>{observer.disconnect();clearTimeout(timer);dismiss()},{once:true})
+  return {helped:card=>assisted.has(cue(card)),consumeHelp:card=>assisted.delete(cue(card))}
+ }
  function attach(d,x){
   const usable=d.body&&d.contentType.includes('html')&&!x.url.endsWith('.pdf')
   $('save64').hidden=$('exam64').hidden=!usable
@@ -118,6 +336,21 @@ const studyTools=(()=>{
    body .whyPanel>.whyLine{margin:.65em 0!important;padding-block:.25em!important}
    body .whyPanel .whyResult+ .whyStep,body .whyPanel .whyPrompt+ .whyResult{border-top:none!important}
    body .whyPanel .answer{margin:.35em 0!important;padding-block:.25em!important}
+
+   /* Compact answer cards, including unloaded/hidden help results. */
+   body details:has(>.whyPanel){padding:12px 14px!important}
+   body details[open]:has(>.whyPanel)>summary{margin:0 0 8px!important}
+   body details .whyPanel{margin:8px 0 0!important;padding:12px 14px!important}
+   body .whyPanel>.whyLine,body .whyPanel>section,body .whyPanel>details,body .whyPanel .whyWork>li{margin:0 0 8px!important;padding:0!important;line-height:1.55!important}
+   body .whyPanel>.whyLine.whyPrompt{padding-bottom:8px!important;margin-bottom:8px!important}
+   body .whyPanel>.whyLine.whyResult{border-top:none!important;padding-top:0!important}
+   body .whyPanel>.whyLine.model24{margin:0 0 8px!important}
+   body .whyPanel .whyWork{margin:6px 0 0!important;padding:0!important}
+   body .whyPanel>.step64{margin:0 0 8px!important}
+   body .whyPanel>.pip53{margin:4px 0 0!important;padding:9px 13px!important;white-space:normal!important;min-height:40px}
+   body .whyPanel>.pipReply53:not([hidden]){margin:10px 0 0!important;padding:8px 0 0!important;border-top:1px solid var(--line,#415871);white-space:pre-wrap;line-height:1.6}
+   body .whyPanel>.pipReply53[hidden],body .whyPanel>.pipReply53:empty{display:none!important;margin:0!important;padding:0!important}
+   @media(max-width:560px){body details:has(>.whyPanel){padding:10px!important}body details .whyPanel{padding:11px 12px!important}}
   `
   function weeks67(){
    for(const a of d.querySelectorAll('a[href*="Week_"]')){
@@ -136,6 +369,51 @@ const studyTools=(()=>{
    }
   }
   d.head.append(css)
+  const keywordSupport=attachKeywords(d,x,make)
+  const explicitWorkbookGrade=!x.bonus&&(x.m===0||x.m===1||x.m===2&&x.r>=9)
+  if(explicitWorkbookGrade)d.addEventListener('study-space-workbook-graded',event=>{
+   const card=event.target,g=event.detail||{},week=Number(g.week)
+   const validCard=x.m===0?card.matches?.('.mcqitem'):x.m===1?card.matches?.('.studybox .question'):card.matches?.('.q')
+   const validIdentity=x.m===0?/^(?:review\/\d+|topic\/\d+\/entry\/\d+\/(?:definition|keyword))$/:x.m===1?/^case\/\d+\/field\/\d+$/:/^lesson\/\d+\/item\/\d+$/
+   if(!validCard||g.module!==x.m||!validIdentity.test(g.identity)||typeof g.ok!=='boolean'||!Number.isInteger(week))return
+   const r=x.m===1?week:week-1
+   if(r<0||r>=(x.m===0?10:11)||x.m!==1&&r!==x.r)return
+   const canonical='workbook-mcq/'+x.m+'/'+week+'/'+g.identity
+   const help=!!keywordSupport.consumeHelp?.(card);g.helped=help
+   const prompt=[clean(card.querySelector('legend,strong,:scope>p,:scope>b')),clean(card.querySelector('strong+p'))].filter(Boolean).join(' ')
+   const stem=text=>String(text||'').replace(/^\s*\d+[.]\s*/,'').replace(/\s+/g,' ').trim()
+   const current=stem(prompt),prefix=x.id+'-'
+   const history=mastery2.history()
+   // Old records included both shuffled question position and global DOM index. Preserve
+   // those events and XP verbatim; suppress only a second first-correct award where
+   // a matching prior independent answer can be identified from the historical stem.
+   const oldCredited=history.some(h=>{
+    if(h.m!==x.m||h.r!==x.r||!h.ok||h.help||h.source!=='Workbook MCQ'||!String(h.key).startsWith(prefix))return false
+    const raw=String(h.key).slice(prefix.length).replace(/-\d+$/,'')
+    const prior=stem(raw)
+    return !!prior&&(prior===current||raw.length>=109&&prior.length>=100&&current.startsWith(prior))
+   })
+   if(!history.some(h=>(h.canonical||h.key)===canonical)&&(oldCredited||g.legacyCorrect))mastery2.award('question',canonical,0)
+   learning66.log(x.m,r,canonical,g.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:'Workbook MCQ stable',evidenceStem:current})
+   if(!g.ok){
+    const section=card.closest('section,article'),answer=card.dataset.solution||''
+    put('mistake/'+x.url+'/'+canonical,{url:x.url,section:section?.id||'',anchor:prompt.slice(0,70),text:[prompt,'Your answer · '+String(g.choice||''),answer?'Model answer · '+answer:''].filter(Boolean).join(' — ')})
+   }
+   setTimeout(refresh,80)
+  })
+  // Older Ethics uses a dedicated grader. Only its actual answer submission emits this event.
+  // Stable case/field identities survive shuffled choices, redraws and equivalent cumulative variants.
+  if(x.m===2&&!x.bonus&&x.r>=0&&x.r<9)d.addEventListener('study-space-ethics-graded',event=>{
+   const card=event.target,detail=event.detail||{},week=Number(detail.week),id=String(detail.key||'')
+   const match=/^F?(\d+)_(\d+)$/.exec(id)
+   if(week!==x.r+1||!match||typeof detail.ok!=='boolean'||!card.matches?.('.livequiz .challenge')||card.id!=='q'+id)return
+   const canonical='ethics-workbook/'+week+'/case/'+Number(match[1])+'/field/'+Number(match[2]),help=!!keywordSupport.consumeHelp?.(card)
+   detail.helped=help
+   // Existing first-correct legacy awards are already in the preserved XP baseline. Seed a
+   // zero award only for an old item without any new mastery history, never for a fresh/assisted retry.
+   if(detail.legacyCorrect&&!mastery2.history().some(h=>(h.canonical||h.key)===canonical))mastery2.award('question',canonical,0)
+   learning66.log(x.m,x.r,canonical,detail.ok,'Quiz',help,{difficulty:'Foundation',verified:true,canonical,family:canonical,source:id.startsWith('F')?'Ethics workbook cumulative MCQ':'Ethics workbook section MCQ'})
+  })
   // The same whole-module paper was embedded in every introductory section.
   // Keep one copy at the end of the module's calculation practice book.
   for(const summary of d.querySelectorAll('details>summary')){
@@ -224,6 +502,7 @@ const studyTools=(()=>{
      if(/^Exam practice/i.test(clean(exam.querySelector('summary'))))recall.before(exam)
     }
    }
+   for(const control of section.querySelectorAll(':scope > .cvFinish,:scope > .cvNav,:scope > .section-actions,:scope > button.next'))section.append(control)
    pairs.push({section,ring,label,tick})
   })
   function refresh(){
@@ -238,11 +517,57 @@ const studyTools=(()=>{
    }
   }
   const seen=new WeakSet()
+  function compactWalkthrough(p,calculation){
+   const norm=n=>(n?.textContent||'').replace(/\s+/g,' ').trim()
+   const model=p.querySelector(':scope>.model24')
+   const genericCheck='Compare the result with the question. Substitute it back where possible and check the units, sign and rounding.'
+   const genericMarks='Use the marks printed in the question. The numbered steps explain the method. Only an explicit marking scheme assigns points to individual parts.'
+   const genericSum='The symbol ∑ means repeat the expression to its right for each indicated item and add the results. A repeated index picks entries from the same item. Complete each sum before dividing.'
+   for(const line of [...p.querySelectorAll(':scope>.whyLine')]){
+    const title=line.querySelector(':scope>b,:scope>strong')
+    if(!title)continue
+    const label=norm(title)
+    // Target only repetitive generated text, preserving links and authored explanations.
+    for(const node of [...line.childNodes])if(node.nodeType===3){
+     node.textContent=node.textContent.replace(genericCheck,calculation?'Substitute back if possible; check units, sign and rounding.':'Can you explain why this answer fits the question?').replace(genericMarks,'Use the question’s stated marks. Only a marking scheme confirms the point-by-point allocation.').replace(genericSum,'Σ: repeat the expression for each indicated item, then add. A repeated index refers to the same item. Complete the sum before dividing.')
+    }
+    if(calculation||!line.matches('.whyStep'))continue
+    const body=norm(line).slice(label.length).replace(/^\s*[—·:–-]\s*/,'')
+    if(/Read the evidence|Draw the conclusion|Interpret the result/i.test(label)&&body.length>12&&!line.querySelector('a,math,svg,table,button,input')){
+     const intro=p.closest('details')?.parentElement.querySelector(':scope>p')
+     if(norm(model).includes(body)||(intro?.getClientRects().length&&norm(intro)===body)){line.remove();continue}
+    }
+    if(/^Step \d+:/i.test(label))title.textContent=label.replace(/^Step \d+:\s*/i,'')
+   }
+  }
   function steps(p){
    if(seen.has(p))return
+   seen.add(p)
+   const calculation=pipStepAnswer53(p)
+   compactWalkthrough(p,calculation)
+   // This long, repeated worked regression example now has a compact exam route.
+   // Preserve the original derivation, notation and student-by-student tables as optional depth.
+   const question=p.querySelector(':scope>.whyPrompt')
+   const model=[...p.querySelectorAll(':scope>.whyResult')].find(n=>/^Model answer/.test(clean(n)))
+   if(question&&model&&/Fit a straight line by least squares to the following pairs of study hours and scores/.test(clean(question))&&clean(model).includes('41.5')){
+    const original=[...p.children].filter(n=>n!==question&&n!==model&&!n.matches('.pip53,.pipReply53')&&!/^(Mark guidance|Check)/.test(clean(n)))
+    const fold=make('details','regressionDepthSS','')
+    fold.append(make('summary','','Why this works · full derivation and table'))
+    original.forEach(n=>fold.append(n))
+    const routes=[
+     ['Find both means','x̄ = (1 + 2 + 3 + 4 + 5)/5 = 3; ȳ = (50 + 55 + 65 + 70 + 80)/5 = 64. The fitted line passes through the means.'],
+     ['Calculate gaps','uᵢ = xᵢ − 3; vᵢ = yᵢ − 64. Hour gaps: −2, −1, 0, 1, 2. Score gaps: −14, −9, 1, 6, 16. Centre the observations to measure changes around the mean.'],
+     ['Sum the products','Σuᵢvᵢ = 28 + 9 + 0 + 6 + 32 = 75. Pair each student’s hour and score gaps to measure how the two quantities move together.'],
+     ['Calculate slope','Σuᵢ² = 4 + 1 + 0 + 1 + 4 = 10. m = Σuᵢvᵢ/Σuᵢ² = 75/10 = 7.5 points/hour. Divide by the spread in hours to obtain the least-squares slope.'],
+     ['Calculate intercept','b = ȳ − mx̄ = 64 − 7.5 × 3 = 41.5. This makes the prediction equal to the mean score at the mean hours.']
+    ]
+    const goal=make('div','whyLine whyGoal','');goal.append(make('b','','Goal'),' — Fit the least-squares line ŷ = mx + b (m = slope, b = intercept).');model.before(goal)
+    routes.forEach(([label,body],i)=>{const line=make('div','whyLine whyStep','');line.append(make('b','','Step '+(i+1)+': '+label),' — '+body);model.before(line)})
+    model.after(fold)
+   }
    const parts=[...p.children].filter(n=>n.matches('.whyStep')||n.matches('p')&&/^Step \d/.test(clean(n)))
    if(!parts.length)return
-   seen.add(p)
+   if(!calculation){return}
    if(parts.length===1){
     const label=parts[0].querySelector('b,strong')
     if(label)label.textContent=clean(label).replace(/^Step 1[: ·]+/i,'')
@@ -302,6 +627,7 @@ const studyTools=(()=>{
    const selector='.mcqitem,.studybox .question,.quiz-item,.q'
    const card=btn.closest(selector)
    if(!card){setTimeout(refresh,80);return}
+   if(explicitWorkbookGrade){setTimeout(refresh,80);return}
    const index=[...d.querySelectorAll(selector)].indexOf(card)
    const prompt=[clean(card.querySelector('legend,strong,:scope>p,:scope>b')),clean(card.querySelector('strong+p'))].filter(Boolean).join(' ')
    const section=card.closest('section,article')
@@ -309,7 +635,7 @@ const studyTools=(()=>{
    setTimeout(()=>{
     const graded=card.isConnected?card:d.querySelectorAll(selector)[index]
     if(!x.bonus&&prompt&&graded?.querySelector('.bad,.good,.choice.wrong,.choice.right,.feedback.right,.feedback.wrong,button.right,button.wrong')){
-     learning66.log(x.m,x.r,x.id+'-'+prompt.slice(0,110)+'-'+index,!graded.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong'),'Quiz')
+     learning66.log(x.m,x.r,x.id+'-'+prompt.slice(0,110)+'-'+index,!graded.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong'),'Quiz',keywordSupport.helped(card),{difficulty:'Foundation',verified:true,source:'Workbook MCQ'})
     }
     if(prompt&&graded?.querySelector('.bad,.choice.wrong,.feedback.wrong,button.wrong')){
      const feedback=clean(graded.querySelector('output,.feedback,.fb,.good,.choice.right,button.right'))
@@ -329,6 +655,8 @@ const studyTools=(()=>{
    setTimeout(()=>$('save64').textContent='Bookmark',1300)
   }
   $('exam64').onclick=()=>window.exam64(x.m,x.bonus||x.id!==x.m+'-'+x.r?null:topic(x))
+  $('learnGuide2').hidden=!!x.bonus
+  $('learnGuide2').onclick=()=>learningPath2.open(x.m,x.r)
   if(pending?.url===x.url){jump(d,pending);pending=null}
  }
  return {attach,notebook}
@@ -351,14 +679,16 @@ const learning66=(()=>{
    }
   }
  }
- function log(m,r,key,ok,type,help=false){
-  const list=get('history66',[]),day=iso(new Date())
-  list.push({m,r,key,ok,type,day,help})
+ function log(m,r,key,ok,type,help=false,meta={}){
+  const list=get('history66',[])
+  const event=mastery2.record(m,r,key,ok,type,help,meta,list)
+  list.push(event)
   ls.history66=JSON.stringify(list.slice(-6000))
   setTimeout(reconcile,0)
+  return event.earned
  }
  function insights(box,m,rows){
-  const list=get('history66',[]).filter(t=>t.m===m),first=new Map()
+  const list=mastery2.history().filter(t=>t.m===m),first=new Map()
   const wrap=document.createElement('details')
   wrap.innerHTML='<summary>Progress graphs and Pip’s suggestions</summary><select aria-label="Period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="0">All time</option></select> <select aria-label="Graph">'+['Accuracy by day','Weekly topics','Study activity','First recorded attempts','Later-day retries','Misses by exercise'].map(t=>'<option>'+t+'</option>').join('')+'</select><div></div>'
   wrap.open=true;box.querySelector('header').after(wrap)

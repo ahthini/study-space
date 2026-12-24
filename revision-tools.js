@@ -33,8 +33,15 @@ const library=`0|Euclidean distance|d = √Σ(xᵢ − yᵢ)²|Pair matching coo
 2|Equal opportunity and equalised odds|TPR = TP/(TP + FN)|For a beneficial positive outcome, compare true-positive rates among eligible positives. If both groups reach 80% TPR but FPR differs, equal opportunity can hold while equalised odds fails.
 2|Error costs and break-even|Cost = FN × cost per miss + FP × cost per false alarm|If option A costs 2c + 8 × 5 and B costs 16 × 5, solve 2c + 40 = 80. They tie at c = 20. Monetary cost cannot capture all harms.
 2|Calibration within groups|Observed rate = positives in score band / cases in band|If 70 of 100 cases scored 0.7 are positive, that band matches its prediction. Check other bands and groups before making a general claim.`.split('\n').map(s=>s.split('|'))
+const topicFormulaNames=[
+ [[],['Euclidean distance','Cosine similarity and distance'],['Simple least squares','Mean squared error'],['Sigmoid and log odds','Binary cross-entropy','Precision and recall','F1 score'],['Euclidean distance','SVM hinge loss'],['Gini impurity'],['Gradient descent','Softmax'],['Convolution output width','Convolution parameters'],['Scaled dot-product attention','IoU and Dice'],['K-means objective','Cosine similarity and distance']],
+ [['Image storage','Euclidean distance'],['Gradient and edge orientation'],['PCA retained variance','Accuracy and error rate'],['Harris response','Cosine similarity and distance'],['Circularity'],['Optical flow'],['Convolution output width','Convolution parameters','Softmax'],['RANSAC trials'],['IoU and Dice','Precision and recall'],['Pinhole projection'],['Stereo depth','Pinhole projection']],
+ [[],['Selection rate and demographic parity','Equal opportunity and equalised odds','Rate difference and ratio','False-positive and false-negative rates'],[],[],[],[],[],[],['Error costs and break-even','Accuracy and error rate','Precision and recall','Calibration within groups'],[],[]]
+]
+globalThis.topicFormulaKeys2=(m,r)=>{const wanted=topicFormulaNames[m]?.[r]||[];return library.filter(x=>wanted.includes(x[1]))}
+
 function home(){
- const box=panel('Revision tools',`<div class="bar53"><button id=mock99>Timed mock exam</button><button id=adapt99>Adaptive revision</button><button id=form99>Formula library</button><button id=feed53>Revision feed</button></div><p>Mock exams and adaptive sessions leave XP and your timetable unchanged.</p>`)
+ const box=panel('Revision tools',`<div class="bar53"><button id=mock99>Timed mock exam</button><button id=adapt99>Adaptive revision</button><button id=form99>Formula library</button><button id=feed53>Revision feed</button></div><p>Independent question success and a qualifying reviewed mock may earn XP. The timetable is unchanged.</p>`)
  $('mock99').onclick=()=>setup(true)
  $('adapt99').onclick=()=>setup(false)
  $('form99').onclick=formulas
@@ -57,15 +64,15 @@ function pool(m,mock=false){
  if(m>=0&&mod!==m)continue
  revisionData.summaries[mod].forEach(([title,idea,rule,detail,q,a],r)=>{
  const id=[0,10,21][mod]+r
- const add=(key,prompt,ans,why,opts=[])=>rows.push({m:mod,r,title,key:'tools99/'+id+'/'+key,q:prompt,a:ans,why,opts,week:mod+'-'+r})
+ const add=(key,prompt,ans,why,opts=[],historyId=id,difficulty='Foundation',meta={})=>rows.push({m:mod,r,title,key:'tools99/'+historyId+'/'+key,q:prompt,a:ans,why,opts,week:mod+'-'+r,difficulty,...meta})
  const [p,b,c,d,w]=study97.bank[id]
- add('exam',p,b,w,[b,c,d])
+ add('exam',p,b,w,[b,c,d],id,study97.examDifficulty[id],{canonical:'study97/'+id})
  add('written',q,a,detail)
- const [short,right,wrong,reason]=revisionData.cards[id]
- add('recall',short,right,reason,[right,wrong])
+ const [short,right,wrong,reason,third]=revisionData.cards[id]
+ add('recall',short,right,reason,[right,wrong,...(third?[third]:[])],id,'Foundation',{canonical:'feed'+id})
  for(const item of paper98.rows.filter(x=>x.m===mod&&x.w===r+(mod===1?0:1))){
  const [first,...rest]=item.steps
- add('paper'+item.key,item.q,item.choices[item.answer]||first,item.choices.length?item.steps.join(' '):rest.join(' '),item.choices)
+ add('paper'+item.key,item.q,item.choices[item.answer]||first,item.choices.length?item.steps.join(' '):rest.join(' '),item.choices,item.historyWeek==null?id:[0,10,21][mod]+item.historyWeek-(mod===1?0:1),item.difficulty,{canonical:'paper98/'+mod+'/'+item.key,family:'paper/'+item.key,steps:item.steps})
  }
  })
  }
@@ -75,6 +82,7 @@ function setup(mock){
  const title=mock?'Timed mock exam':'Adaptive revision'
  panel(title,modules()+`<p>${mock?'A practice mix of multiple choice and written questions. Answers stay hidden until submission. The clock continues if you close the panel.':'Start with mistakes, older topics and approaching exams. Review each answer as you go.'}</p>
  ${mock?'<label>Minutes <input id=minutes99 type=number min=1 max=180 value=20></label>':'<label>Topics <select id=scope99></select></label>'}
+ <label>Difficulty <select id=level99><option value="">All levels</option><option>Foundation</option><option>Applied</option><option>Challenge</option></select></label>
  <label>Questions <select id=count99>${[3,5,10,15,20].map(n=>'<option '+(n===(mock?10:5)?'selected':'')+'>'+n+'</option>').join('')}</select></label>
  <p id=hint99></p><button class=primary id=start99>Start session</button>`)
  function choices(){
@@ -89,20 +97,21 @@ function setup(mock){
  }
  function selected(){
  const scope=$('scope99')?.value
- return pool(+$('mod99').value,mock).filter(x=>mock?!x.key.endsWith('/recall'):scope?scope===x.week:profile.done[x.week])
+ const level=$('level99').value
+ return pool(+$('mod99').value,mock).filter(x=>(!level||x.difficulty===level)&&(mock?!x.key.endsWith('/recall'):scope?scope===x.week:profile.done[x.week]))
  }
  function refresh(){
  const n=Math.min(selected().length,+$('count99').value)
- $('hint99').textContent=n?n+' questions in this session. Written answers are self-reviewed.':'No completed workbooks here yet. Select a week under Topics.'
+ $('hint99').textContent=n?n+' questions in this session. Written answers are self-reviewed.':'No questions match. Select another difficulty, module or topic.'
  $('start99').disabled=!n
  }
- $('mod99').onchange=choices;$('count99').onchange=refresh;choices()
+ $('mod99').onchange=choices;$('count99').onchange=refresh;$('level99').onchange=refresh;choices()
  $('start99').onclick=()=>{
  if(mock&&!$('minutes99').reportValidity())return
  const mins=mock?Number($('minutes99').value):0
  if(mock&&!mins){$('hint99').textContent='Choose 1–180 minutes.';return}
  const available=selected(),n=Math.min(available.length,+$('count99').value)
- const today=dayNo(iso(new Date())),history=get('history66',[])
+ const today=dayNo(iso(new Date())),history=mastery2.history()
  for(const x of available){
  const wk=history.filter(h=>h.m===x.m&&h.r===x.r)
  const own=wk.filter(h=>h.key===x.key),last=own.at(-1)
@@ -122,17 +131,17 @@ function setup(mock){
  for(let i=x.opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x.opts[i],x.opts[j]]=[x.opts[j],x.opts[i]]}
  items.push(x)
  }
- session={items,mock,i:0,end:mock?Date.now()+mins*60000:0}
+ session={items,mock,i:0,minutes:mins,id:Date.now()+'-'+Math.random().toString(36).slice(2),end:mock?Date.now()+mins*60000:0}
  save();draw()
  }
 }
 const key='revisionSession99'
 let session
 function save(){sessionStorage.setItem(key,JSON.stringify(session))}
-function record(x,ok){
+function record(x,ok,attempted=true,selfMarked=false){
  if(x.logged)return
  x.logged=true
- learning66.log(x.m,x.r,x.key,ok,x.opts.length?'MCQ':'Written')
+ x.earned=learning66.log(x.m,x.r,x.key,ok,x.opts.length?'MCQ':'Written',!attempted,{difficulty:x.difficulty,canonical:x.canonical||x.key,family:x.family||x.canonical||x.key,verified:true,attempted,selfMarked,source:session.mock?'Timed mock':'Adaptive revision',mode:session.mock?'mock':'adaptive'})
 }
 function finish(){
  if(session.done)return
@@ -149,9 +158,9 @@ function draw(){
  if(s.done)return results()
  const x=s.items[s.i],last=s.i===s.items.length-1
  const box=panel((s.mock?'Timed mock':'Adaptive revision')+' · '+(s.i+1)+' / '+s.items.length,
- '<em>'+names[x.m]+' · '+(s.mock?'<span id=clock99></span>':weekName(x.m,x.r)+' · '+x.reason)+'</em><article><h3>'+esc(x.q)+'</h3>'+
+ '<em>'+names[x.m]+' · '+(s.mock?'<span id=clock99></span>':weekName(x.m,x.r)+' · '+(x.difficulty||'Unrated')+' · '+x.reason)+'</em><article><h3>'+esc(x.q)+'</h3>'+
  (x.opts.length?x.opts.map((a,i)=>'<button data-opt99="'+i+'" class="choice53" aria-pressed="'+(x.pick===a)+'">'+(x.pick===a?'● ':'')+esc(a)+'</button>').join(''):'<textarea id=write99 rows=6 maxlength=4500 style="width:100%" aria-label="Your written answer" placeholder="Write your reasoning here or work on paper.">'+esc(x.pick||'')+'</textarea>')+
- '</article><div id=feedback99></div><div class=bar53><button id=prev99>Previous</button><button id=next99 class=primary>Next →</button><button id=submit99>'+(s.mock?'Submit exam':'End session')+'</button></div>')
+ (x.opts.length?'':'<label><input type=checkbox id=paper99 '+(x.paper?'checked':'')+'> I attempted on paper</label>')+'</article><div id=feedback99></div><div class=bar53><button id=prev99>Previous</button><button id=next99 class=primary>Next →</button><button id=submit99>'+(s.mock?'Submit exam':'End session')+'</button></div>')
  function expired(){if(s.mock&&Date.now()>=s.end){finish();results();return true}}
  if(s.mock){
  const clock=$('clock99')
@@ -165,12 +174,13 @@ function draw(){
  }
  for(const b of box.querySelectorAll('[data-opt99]')){
  b.disabled=!!x.shown
- if(x.shown&&x.opts[b.dataset.opt99]===x.pick)b.classList.add(x.pick===x.a?'yes67':'no67')
  b.onclick=()=>{if(expired())return;x.pick=x.opts[b.dataset.opt99];save();draw()}
  }
+ if(x.shown&&!s.mock&&x.opts.length)markChoices(box.querySelectorAll('[data-opt99]'),x.pick,x.a,b=>x.opts[b.dataset.opt99])
  if($('write99')){
  $('write99').readOnly=!!x.shown
  $('write99').oninput=e=>{if(!expired()){x.pick=e.target.value;save()}}
+ $('paper99').disabled=!!x.shown;$('paper99').onchange=e=>{if(!expired()){x.paper=e.target.checked;save()}}
  }
  $('prev99').disabled=!s.i
  $('prev99').onclick=()=>{s.i--;save();draw()}
@@ -188,33 +198,29 @@ function draw(){
  next.onclick=()=>{s.i++;save();draw()}
  }
  $('submit99').onclick=()=>{
- const missing=s.items.filter(t=>!t.pick?.trim()).length
+ const missing=s.items.filter(t=>!t.pick?.trim()&&!t.paper).length
  if(s.mock&&missing&&!confirm('Submit with '+missing+' blank answers?'))return
  finish();results()
  }
 }
 function selfMark(parent,x){
- const row=document.createElement('div')
- parent.append(row)
- if(x.logged){row.textContent=x.self?'Self-review · Understood':'Self-review · Revisit';return}
- for(const text of ['Understood','Revisit']){
- const b=document.createElement('button');b.textContent=text
- b.onclick=()=>{x.self=text==='Understood';record(x,x.self);save();row.textContent='Self-review · '+text}
- row.append(b)
- }
+ if(x.logged){parent.insertAdjacentHTML('beforeend','<p>Self-review · '+(x.self?'Understood':'Revisit')+(x.earned?' · +'+x.earned+' XP':'')+'</p>');return}
+ const attempted=!!x.pick?.trim()||!!x.paper
+ mastery2.rubric(parent,mastery2.criteria(x),attempted,(ok,score,total)=>{x.self=ok;x.practicePoints=score;x.practiceTotal=total;record(x,ok,attempted,true);save();parent.insertAdjacentHTML('beforeend','<p role=status>Saved'+(x.earned?' · +'+x.earned+' XP':'')+'</p>')})
 }
 function results(){
  const {items,mock}=session
  const marked=items.filter(x=>x.opts.length&&x.pick!=null)
  const missed=marked.filter(x=>x.pick!==x.a)
  const topics=[...new Set(missed.map(x=>names[x.m]+' '+weekName(x.m,x.r)))]
- const box=panel(mock?'Mock review':'Session review','<h3>'+ (marked.length?(marked.length-missed.length)+' / '+marked.length+' attempted MCQs correct':'No MCQs attempted')+'</h3><p>'+items.filter(x=>!x.pick?.trim()).length+' blank · Written answers are self-reviewed.</p>'+(topics.length?'<p>Revisit '+topics.join(', ')+'</p>':'')+'<button id=again99>New session</button>')
+ const box=panel(mock?'Mock review':'Session review','<h3>'+ (marked.length?(marked.length-missed.length)+' / '+marked.length+' attempted MCQs correct':'No MCQs attempted')+'</h3><p>'+items.filter(x=>!x.pick?.trim()&&!x.paper).length+' blank · Written answers are self-reviewed.</p>'+(topics.length?'<p>Revisit '+topics.join(', ')+'</p>':'')+'<button id=again99>New session</button>')
  items.forEach((x,i)=>{
  const el=document.createElement('details')
- el.innerHTML='<summary>'+(i+1)+' · '+names[x.m]+' · '+weekName(x.m,x.r)+' · '+(!x.pick?.trim()?'Blank':!x.opts.length?'Self-review':x.pick===x.a?'Correct':'Revisit')+'</summary><p>'+esc(x.q)+'</p><p style="white-space:pre-wrap">Your answer · '+esc(x.pick||'—')+'</p>'+solution(x)
+ el.innerHTML='<summary>'+(i+1)+' · '+names[x.m]+' · '+weekName(x.m,x.r)+' · '+(x.difficulty||'Unrated')+' · '+(!x.pick?.trim()&&!x.paper?'Blank':!x.opts.length?'Self-review':x.pick===x.a?'Correct':'Revisit')+(x.earned?' · +'+x.earned+' XP':'')+'</summary><p>'+esc(x.q)+'</p><p style="white-space:pre-wrap">Your answer · '+esc(x.pick||(x.paper?'Worked on paper':'—'))+'</p>'+solution(x)
  if(!x.opts.length)selfMark(el,x)
  box.append(el)
  })
+ if(mock){const review=document.createElement('button');review.className='primary';review.textContent='Finish mock review · claim eligible XP';const note=document.createElement('p');note.setAttribute('role','status');review.onclick=()=>{const result=mastery2.reviewMock(session);note.textContent=result.message;save();if(result.xp)review.disabled=true};box.append(review,note)}
  $('again99').onclick=()=>{sessionStorage.removeItem(key);session=null;home()}
 }
 return ()=>{

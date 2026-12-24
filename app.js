@@ -1,14 +1,25 @@
 const names=['FML','CV','Ethics'], $=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const store='studySpace.v1'
-let profile=JSON.parse(localStorage.getItem(store)||'null')
+let profile=null,profileRecovery=false
+try{const stored=localStorage.getItem(store);if(stored)profile=studyBackup.validateProfile(JSON.parse(stored))}
+catch{profileRecovery=true}
+
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
 const iso=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')
 const pretty=d=>new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})
 const mins=t=>Number(t.slice(0,2))*60+Number(t.slice(3))
 function setup(){
+ // Help remains available during setup even when the dashboard's utility menu is closed.
+ if($('help')?.closest('#dashboardMore'))document.querySelector('body>header').append($('help'))
  $('dashboard').hidden=$('controls').hidden=true
  $('setup').hidden=false
+ if(profileRecovery&&!$('profileRecoveryNotice')){
+  const notice=document.createElement('section');notice.id='profileRecoveryNotice';notice.setAttribute('role','alert')
+  notice.innerHTML='<h2>Study plan recovery</h2><p>The saved study plan is incomplete or damaged. It has not been deleted or synced. Restore a valid backup or download a recovery copy before creating a new plan.</p><div class=bar53><button type=button id=recoveryCopy>Save recovery copy</button><button type=button data-import>Restore backup</button><button type=button id=recoveryPrevious>Recover previous plan</button></div>'
+  $('setup').prepend(notice);$('recoveryCopy').onclick=studyBackup.recoveryCopy
+  $('recoveryPrevious').onclick=()=>{if(!studyBackup.recoverPrevious())alert('No valid previous plan is available. Your existing data was not deleted.')}
+ }
  $('cancel').hidden=!profile
  $('drills').checked=!!profile?.extra?.some(g=>!g.custom)
  $('nickname').value=profile?.name||''
@@ -27,6 +38,7 @@ $('setup').onsubmit=e=>{
  if(off.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||iso(new Date(s+'T12:00'))!==s))return fail('Use YYYY-MM-DD for days off, separated by commas.')
  const examTimes=names.map((_,i)=>$('exam'+i).value)
  const extra=$('drills').checked?(profile?.extra?.some(g=>!g.custom)?profile.extra:practiceSets().concat(profile?.extra||[])):(profile?.extra||[]).filter(g=>g.custom)
+ if(profileRecovery){if(!confirm('Create a new study plan after saving a recovery copy? The damaged plan will be replaced.'))return;studyBackup.recoveryCopy();profileRecovery=false}
  const keep=profile&&JSON.stringify([modules,dates,times,off,extra])===JSON.stringify([profile.modules,profile.dates,profile.times,profile.off,profile.extra||[]])
  profile={...profile,extra,examTimes,original:keep?profile.original:null,overrides:keep?profile.overrides:null,startsOn:profile?.startsOn||iso(new Date()),startMinute:profile?.startMinute??(new Date().getHours()*60+new Date().getMinutes()),name,modules,dates,times,off,done:profile?.done||{}}
  if(!keep){
@@ -89,6 +101,7 @@ function basePlan(p,now=new Date()){
 let current,scheduled=[]
 function toggle(id){
  const completing=!profile.done[id],before=xp()
+ if(completing)mastery2.complete(id)
  if(profile.done[id]){
  const [date,time]=profile.done[id].split(' ')
  delete profile.done[id]
@@ -102,6 +115,7 @@ function toggle(id){
  if(completing)growth.celebrate(id,before)
 }
 function render(){
+ const focusState=dashboardFocusState();
  $('setup').hidden=true
  $('dashboard').hidden=$('controls').hidden=false
  const {assigned,queue}=plan(profile),today=iso(new Date()),all=guides(profile)
@@ -142,6 +156,87 @@ function render(){
  profile.modules.forEach(stats57)
  finalsDashboard(all,today,assigned)
  growth.decorate(all,assigned)
+ dashboardFocus(focusState,assigned,today)
+}
+// Present today's work first, disclose secondary tools and retain all original controls.
+function dashboardFocusState(){
+ const root=$('dashboard')
+ return {open:new Set([...root.querySelectorAll('details[id][open]')].map(d=>d.id)),
+  groups:new Set([...root.querySelectorAll('#library55 details[open]')].map(d=>d.dataset.m)),
+  search:$('search54')?.value||'',more:!!$('dashboardMore')?.open}
+}
+function dashboardFocus(state,assigned,today){
+ const root=$('dashboard'),coach=$('coach'),mission=$('mission'),agenda=$('agenda45'),controls=$('controls')
+ if(!mission||!coach||!agenda)return
+ function disclose(id,title,nodes,parent,before=null){
+  const parts=nodes.filter(Boolean);if(!parts.length)return
+  const d=document.createElement('details');d.id=id;d.className='focusDisclosure';d.open=state.open.has(id)
+  const h=document.createElement('summary');h.textContent=title;d.append(h)
+  const body=document.createElement('div');body.className='focusDisclosureBody';d.append(body)
+  if(before)parent.insertBefore(d,before);else parent.append(d)
+  body.append(...parts);return d
+ }
+ // Header has two direct study rooms and one utility menu, using the existing handlers.
+ let more=$('dashboardMore')
+ if(!more){
+  more=document.createElement('details');more.id='dashboardMore';more.className='focusUtility'
+  const title=document.createElement('summary');title.textContent='More tools';more.append(title)
+  const menu=document.createElement('div');menu.className='focusUtilityMenu';more.append(menu)
+  controls.append(more)
+ }
+ const menu=more.querySelector('.focusUtilityMenu')
+ for(const node of [$('theme58'),$('save58'),controls.querySelector('[data-import]'),controls.querySelector('.calc97'),$('planner'),$('edit'),$('help')])if(node)menu.append(node)
+ more.open=state.more
+ if(!more.dataset.bound){
+  more.dataset.bound='yes'
+  more.addEventListener('click',e=>{if(e.target.closest('button'))more.open=false})
+  document.addEventListener('click',e=>{if(more.open&&!more.contains(e.target))more.open=false})
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.open){more.open=false;more.querySelector('summary').focus()}})
+ }
+ // Compact welcome and XP strip, then the actionable agenda. Keep detail accessible.
+ mission.prepend(coach)
+ const xpInfo=coach.querySelector('.xp55')
+ disclose('xpDetailFocus','XP goal and breakdown',[xpInfo],coach)
+ const primary=document.createElement('div');primary.id='primaryStudyActions';primary.className='bar53 focusStudyActions'
+ const names=[['pathLaunch2','Learn → Practise → Exam'],['one53','Quick practice'],['exam97','Exam-style practice']]
+ for(const [id,label] of names){const b=$(id);if(b){b.textContent=label;b.classList.toggle('primary',id==='pathLaunch2');primary.append(b)}}
+ const actions=document.createElement('section');actions.id='studyActionFocus';actions.className='focusActions';const label=document.createElement('h3');label.textContent='Practise your knowledge';actions.append(label,primary);mission.append(actions)
+ const revisionExtras=document.createElement('div');revisionExtras.className='bar53'
+ for(const id of ['readyLaunch2','stats97','tools99'])if($(id))revisionExtras.append($(id))
+ disclose('revisionExtrasFocus','More revision tools',[revisionExtras],actions)
+ for(const bar of coach.querySelectorAll(':scope>.bar53'))if(!bar.children.length)bar.remove()
+ const first=agenda.querySelector('.item45:not(.done45) [data-open]')
+ if(first){first.classList.add('focusNextSession');first.setAttribute('aria-label','Start next scheduled session: '+first.textContent.trim())}
+ // Show study duration first; XP projections stay available as a tooltip, not the main target.
+ for(const small of agenda.querySelectorAll('.item45 small')){
+  const full=small.textContent
+  if(full.includes(' · ~')){small.title=full;small.textContent=full.split(' · ~')[0]}
+ }
+
+ // Today's agenda already displays today's next session; avoid a duplicate call to action.
+ const next=$('next58')
+ if(next&&first&&assigned[0]?.date===today&&first.dataset.open===assigned[0].id){next.hidden=true}
+ const library=$('library55'),cards=$('cards'),warning=$('unscheduled56')
+ if(cards&&library)cards.after(library)
+ // Always keep the unscheduled warning visible. Only the potentially lengthy list is collapsed.
+ if(warning){
+  const list=[...warning.querySelectorAll(':scope>.line')]
+  const note=document.createElement('p');note.textContent='These sessions still need a date before your exams.'
+  warning.querySelector('h2').after(note)
+  const detail=disclose('unscheduledListFocus','Show unscheduled sessions',list,warning)
+  if(detail)warning.append(detail)
+  for(const id of ['adjust','reviewNow'])if($(id))warning.insertBefore($(id),detail||null)
+  const redundant=$('optional').querySelector(':scope>p');if(redundant)redundant.hidden=true
+  mission.after(warning)
+ }
+ // Planning and appearance are one level deeper: full timetable, week and settings remain intact.
+ const full=[...root.querySelectorAll(':scope>.months55'),$('week55'),$('focus58')]
+ const time=disclose('fullPlanFocus','Full study timetable and focus tools',full,root)
+ const themes=disclose('themesFocus','Themes and level rewards',[$('themes61')],root)
+ if(time&&themes)time.after(themes)
+ if(state.open.has('extras46'))$('extras46').open=true
+ if(state.search){$('search54').value=state.search;$('search54').dispatchEvent(new Event('input'))}
+ else library.querySelectorAll('details').forEach(d=>d.open=state.groups.has(d.dataset.m))
 }
 $('dashboard').onclick=e=>{
  const {open,done}=e.target.dataset
@@ -158,11 +253,11 @@ $('dashboard').onclick=e=>{
 }
 $('finish').onclick=()=>{toggle(current.id);$('reader').close()}
 $('back').onclick=()=>$('reader').close()
-$('reader').onclose=()=>{$('book').src='about:blank'}
+$('reader').onclose=()=>{if(!$('reader').open)$('book').src='about:blank'}
 window.addEventListener('message',e=>{if(e.source===$('book').contentWindow&&e.data==='home')$('reader').close()})
 $('edit').onclick=setup
 $('cancel').onclick=render
-initSpace();initRevision();connections()
+initSpace();initRevision();connections();offlineStudy.init()
 if(profile){
  history.scrollRestoration='manual';window.scrollTo(0,0)
  render()
@@ -191,7 +286,15 @@ function restore56(all,today,assigned,queue){
    if(date<start||date>end){cell.style.visibility='hidden';continue}
    const slots=rows.filter(x=>x.date===date)
    const exams=profile.modules.filter(m=>profile.dates[m]===date)
-   cell.innerHTML='<button class=date56 aria-label="'+pretty(date)+' '+slots.map(x=>names[x.m]+' '+x.time).join(', ')+'">'+Number(date.slice(-2))+'</button>'+slots.map(x=>'<i data-m="'+x.m+'" data-open="'+x.id+'" title="'+esc(x.time+' '+names[x.m])+'">'+(profile.done[x.id]?'✓':'')+'</i>').join('')+exams.map(m=>'<small>'+names[m]+'</small>').join('')
+   cell.innerHTML='<button class=date56 aria-label="'+pretty(date)+' '+slots.map(x=>names[x.m]+' '+x.time).join(', ')+'">'+Number(date.slice(-2))+'</button>'+slots.map(x=>'<button type="button" class="sessionDot56" data-m="'+x.m+'" data-open="'+x.id+'">'+(profile.done[x.id]?'✓':'')+'</button>').join('')+exams.map(m=>'<small>'+names[m]+'</small>').join('')
+   cell.querySelectorAll('.sessionDot56').forEach((button,i)=>{
+    const x=slots[i],label=names[x.m]+' '+x.time+' · '+x.title+(profile.done[x.id]?' · complete':'')
+    button.title=label;button.setAttribute('aria-label','Show session: '+label)
+    button.onclick=e=>{
+     e.stopPropagation();show(date);week.scrollIntoView({block:'nearest'})
+     if(e.detail===0)week.querySelectorAll('button[data-open]').forEach(b=>{if(b.dataset.open===x.id)b.focus({preventScroll:true})})
+    }
+   })
    cell.onclick=e=>{e.stopPropagation();show(date);week.scrollIntoView({block:'nearest'})}
   }
  }
