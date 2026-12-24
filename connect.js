@@ -13,7 +13,7 @@ const api=async(path,data)=>{
 
 const marker='@spaceSync2'
 function snapshot(){
- const v={...localStorage};delete v[marker];return v
+ const v={...localStorage};delete v[marker];for(const k of Object.keys(v))if(studyBackup.localOnly(k))delete v[k];return v
 }
 let pending=false,syncWarning=false,syncInvalidProfile=false,nextSyncAt=0,retry=6000
 async function reconcile(){
@@ -24,6 +24,8 @@ async function reconcile(){
  let localDirty=false
  try{
  const sent=snapshot(),prior=get(marker),delta=Object.create(null)
+ if(studyBackup.damagedKeys(sent).length){profileRecovery=true;setup();$('status').textContent='Local records need recovery · sync paused';return}
+ for(const k of Object.keys(prior))if(studyBackup.localOnly(k)||k===marker)delete prior[k]
  for(const k of new Set([...Object.keys(sent),...Object.keys(prior)])){
   if(sent[k]!==prior[k])delta[k]=[prior[k]??null,sent[k]??null]
  }
@@ -31,37 +33,62 @@ async function reconcile(){
  nextSyncAt=0;retry=6000
  if(typeof offlineStudy!=='undefined')offlineStudy.connection(true)
  let changed=false,deferred=false
- const baseline={...remote}
+ if(!remote||typeof remote!=='object'||Array.isArray(remote))throw Object.assign(Error('Invalid sync response'),{storageRecovery:true})
+ // Inspect every record before applying any writes. Preserve this device's
+ // last valid value for damaged remote keys, and never sync device-local timers.
+ const baseline=Object.create(null),bad=new Set(),changes=[]
+ for(const [k,v] of Object.entries(remote)){
+  if(k===marker||studyBackup.localOnly(k))continue
+  try{studyBackup.validateRecord(k,v);baseline[k]=v}catch{bad.add(k)}
+ }
+ if(Object.hasOwn(sent,store)&&!Object.hasOwn(remote,store))bad.add(store)
+ syncInvalidProfile=bad.size>0
  const openBook=$('reader')?.open,openLab=$('lab44')?.open
  const inMemory=k=>(openBook&&/^(?:fml-|cv-|surrey-ethics-workbook-|ethics-study-|eth-final-|study64\/dictionary-v1\/|study-draft-)/.test(k))||(openLab&&k.startsWith('@lab44/'))
  for(const k of new Set([...Object.keys(sent),...Object.keys(remote)])){
-  if((ls.getItem(k)??undefined)!==sent[k]||(inMemory(k)&&remote[k]!==sent[k])){
-   // Future deltas compare against the actual sent state, not a remote update
-   // the live quiz has not incorporated yet.
+  if(k===marker||studyBackup.localOnly(k))continue
+  if(bad.has(k)||(ls.getItem(k)??undefined)!==sent[k]||(inMemory(k)&&remote[k]!==sent[k])){
+   // Compare future edits against the value actually sent. Never copy a bad
+   // remote value into the baseline, or advertise corrupt data as synced.
    if(Object.hasOwn(sent,k))baseline[k]=sent[k];else delete baseline[k]
-   if((ls.getItem(k)??undefined)!==sent[k])localDirty=true;else deferred=true
+   if((ls.getItem(k)??undefined)!==sent[k])localDirty=true;else if(!bad.has(k))deferred=true
    continue
   }
   if(remote[k]===sent[k])continue
-  if(k===store&&Object.hasOwn(remote,k)){
-   try{studyBackup.validateProfile(JSON.parse(remote[k]))}
-   catch{syncInvalidProfile=true;if(Object.hasOwn(sent,k))baseline[k]=sent[k];else delete baseline[k];continue}
+  changes.push([k,Object.hasOwn(remote,k)?remote[k]:null])
+ }
+ // Validate the combined candidate, not just the individual remote entries.
+ // A quota error or a subsequent render error leaves the prior browser
+ // storage intact, rather than a mixture of old/new progress.
+ const old={...ls},candidate={...old},oldProfile=profile
+ for(const [k,v] of changes){if(v===null)delete candidate[k];else candidate[k]=v}
+ if(Object.hasOwn(candidate,store))studyBackup.validateValues(candidate)
+ else if(studyBackup.damagedKeys(candidate).length)throw Error('Invalid combined state')
+ try{
+  for(const [k,v] of changes){if(v===null)ls.removeItem(k);else ls.setItem(k,v)}
+  ls[marker]=JSON.stringify(baseline)
+  changed=changes.length>0
+  if(changed){
+   if(!profile&&ls[store]){location.reload();return}
+   profile=get(store,profile)
+   if(profile&&$('setup').hidden)render()
   }
-  if(Object.hasOwn(remote,k))ls.setItem(k,remote[k]);else ls.removeItem(k)
-  changed=true
+  if(profile&&!mastery2.base()){mastery2.ensure(true);if($('setup').hidden)render()}
+ }catch(err){
+  ls.clear()
+  for(const [k,v] of Object.entries(old))ls.setItem(k,v)
+  profile=oldProfile
+  // Leave the previous valid dashboard usable if possible; otherwise activate
+  // the protected recovery screen, without publishing any damaged records.
+  try{if(profile&&$('setup').hidden)render()}catch{profileRecovery=true;setup()}
+  throw Object.assign(Error('Sync records could not be applied.'),{storageRecovery:true})
  }
- ls[marker]=JSON.stringify(baseline)
- if(changed){
- if(!profile&&ls[store]){location.reload();return}
- profile=get(store,profile)
- if(profile&&$('setup').hidden)render()
- }
- if(profile&&!mastery2.base()){mastery2.ensure(true);if($('setup').hidden)render()}
  if(remote._conflicts)syncWarning=true
- $('status').textContent=syncInvalidProfile?'Server plan needs recovery · browser plan protected':syncWarning?'Saved · simultaneous edit preserved in local recovery copy':deferred?'Synced · workbook updates on reopen':'Synced · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
+ $('status').textContent=syncInvalidProfile?'Server records need recovery · browser progress protected':syncWarning?'Saved · simultaneous edit preserved in local recovery copy':deferred?'Synced · workbook updates on reopen':'Synced · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'})
  }catch(err){
   if(typeof offlineStudy!=='undefined')offlineStudy.connection(false)
-  if(err?.status===403&&!localPC){
+  if(err?.storageRecovery){$('status').textContent='Sync records could not be applied · browser progress protected'}
+  else if(err?.status===403&&!localPC){
    $('status').textContent='Pair again from the Mac · local progress retained'
    if(typeof offlineStudy!=='undefined')offlineStudy.revoked()
   }else $('status').textContent=typeof offlineStudy!=='undefined'&&offlineStudy.ready()?'Offline · progress saved; resync when Mac is online':localPC?'Browser only · reopen from the launcher to sync':'Waiting for Mac · progress saved on this device'

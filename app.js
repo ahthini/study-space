@@ -2,7 +2,7 @@ const names=['FML','CV','Ethics'], $=id=>document.getElementById(id)
 const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const store='studySpace.v1'
 let profile=null,profileRecovery=false
-try{const stored=localStorage.getItem(store);if(stored)profile=studyBackup.validateProfile(JSON.parse(stored))}
+try{const stored=localStorage.getItem(store);if(stored)profile=studyBackup.validateProfile(JSON.parse(stored));profileRecovery=studyBackup.damagedKeys({...localStorage}).length>0}
 catch{profileRecovery=true}
 
 const days=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']
@@ -16,11 +16,13 @@ function setup(){
  $('setup').hidden=false
  if(profileRecovery&&!$('profileRecoveryNotice')){
   const notice=document.createElement('section');notice.id='profileRecoveryNotice';notice.setAttribute('role','alert')
-  notice.innerHTML='<h2>Study plan recovery</h2><p>The saved study plan is incomplete or damaged. It has not been deleted or synced. Restore a valid backup or download a recovery copy before creating a new plan.</p><div class=bar53><button type=button id=recoveryCopy>Save recovery copy</button><button type=button data-import>Restore backup</button><button type=button id=recoveryPrevious>Recover previous plan</button></div>'
+  notice.innerHTML='<h2>Study plan recovery</h2><p>Some saved study records are incomplete or damaged. They have not been deleted or synced. Restore a valid backup, or keep your valid records and repair only damaged entries.</p><div class=bar53><button type=button id=recoveryCopy>Save recovery copy</button><button type=button data-import>Restore backup</button><button type=button id=recoveryPrevious>Recover previous plan</button><button type=button id=recoveryRepair>Keep valid progress and repair damaged records</button></div>'
   $('setup').prepend(notice);$('recoveryCopy').onclick=studyBackup.recoveryCopy
   $('recoveryPrevious').onclick=()=>{if(!studyBackup.recoverPrevious())alert('No valid previous plan is available. Your existing data was not deleted.')}
+  const repair=$('recoveryRepair');repair.hidden=!profile||!studyBackup.damagedKeys({...localStorage}).length
+  repair.onclick=()=>{if(!confirm('Save a recovery copy and remove only the damaged records? All validated progress and your plan will stay.'))return;studyBackup.recoveryCopy();studyBackup.removeDamaged();location.reload()}
  }
- $('cancel').hidden=!profile
+ $('cancel').hidden=!profile||profileRecovery
  $('drills').checked=!!profile?.extra?.some(g=>!g.custom)
  $('nickname').value=profile?.name||''
  $('off').value=profile?.off.join(', ')||''
@@ -38,7 +40,7 @@ $('setup').onsubmit=e=>{
  if(off.some(s=>!/^\d{4}-\d\d-\d\d$/.test(s)||iso(new Date(s+'T12:00'))!==s))return fail('Use YYYY-MM-DD for days off, separated by commas.')
  const examTimes=names.map((_,i)=>$('exam'+i).value)
  const extra=$('drills').checked?(profile?.extra?.some(g=>!g.custom)?profile.extra:practiceSets().concat(profile?.extra||[])):(profile?.extra||[]).filter(g=>g.custom)
- if(profileRecovery){if(!confirm('Create a new study plan after saving a recovery copy? The damaged plan will be replaced.'))return;studyBackup.recoveryCopy();profileRecovery=false}
+ if(profileRecovery){if(!confirm('Create a new study plan after saving a recovery copy? The damaged plan will be replaced.'))return;studyBackup.recoveryCopy();studyBackup.removeDamaged();profileRecovery=false}
  const keep=profile&&JSON.stringify([modules,dates,times,off,extra])===JSON.stringify([profile.modules,profile.dates,profile.times,profile.off,profile.extra||[]])
  profile={...profile,extra,examTimes,original:keep?profile.original:null,overrides:keep?profile.overrides:null,startsOn:profile?.startsOn||iso(new Date()),startMinute:profile?.startMinute??(new Date().getHours()*60+new Date().getMinutes()),name,modules,dates,times,off,done:profile?.done||{}}
  if(!keep){
@@ -257,14 +259,15 @@ $('reader').onclose=()=>{if(!$('reader').open)$('book').src='about:blank'}
 window.addEventListener('message',e=>{if(e.source===$('book').contentWindow&&e.data==='home')$('reader').close()})
 $('edit').onclick=setup
 $('cancel').onclick=render
-initSpace();initRevision();connections();offlineStudy.init()
-if(profile){
+initSpace();initRevision();offlineStudy.init()
+if(profile&&!profileRecovery){
  history.scrollRestoration='manual';window.scrollTo(0,0)
- render()
+ try{render()}catch{profileRecovery=true;setup()}
  const js=document.createElement('script');js.src='practice.js';document.body.append(js)
  let day=iso(new Date())
  setInterval(()=>{if(day!==iso(new Date())&&$('setup').hidden){day=iso(new Date());render()}},30000)
 }else setup()
+connections()
 
 function restore56(all,today,assigned,queue){
  const cal=document.querySelector('.months55'),week=$('week55'),library=$('library55')
@@ -400,5 +403,5 @@ function finalsDashboard(all,today,assigned){
  $('focus58').firstElementChild.append(notes64button,$('planner'),$('edit'))
  $('timer58').onclick=()=>document.querySelector('#controls [data-room]').click()
  $('load58').onclick=()=>workload()
- $('focus58').querySelector('p').textContent=todayList.length+' sessions today · '+(get('focus')[today]||0)+' minutes focused'
+ $('focus58').querySelector('p').textContent=todayList.length+' sessions today · '+focusMinutes(today)+' minutes focused'
 }

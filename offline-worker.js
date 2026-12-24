@@ -23,7 +23,9 @@ async function checkedFetch(path,signal){
  return fetch(path,{credentials:'same-origin',cache:'no-store',redirect:'error',signal})
 }
 async function getManifest(){
- const r=await checkedFetch(manifestPath)
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),5000)
+ let r
+ try{r=await checkedFetch(manifestPath,controller.signal)}finally{clearTimeout(timer)}
  if(!r.ok)throw Error(r.status===403?'Pair again before downloading.':'Cannot reach the Mac.')
  const m=await r.json()
  if(!/^[a-f0-9]{24}$/.test(m.version)||!Array.isArray(m.assets)||m.assets.length>200||!Number.isFinite(m.bytes)||m.bytes<0||m.bytes>100_000_000)throw Error('Invalid offline manifest.')
@@ -52,9 +54,13 @@ async function downloadOffline(progress){
  try{
   for(let i=0;i<m.assets.length;i+=4)await Promise.all(m.assets.slice(i,i+4).map(fetchOne))
   const state={version:m.version,bytes:m.bytes,paths:m.assets.map(a=>a.path),downloadedAt:Date.now()}
+  const names=new Set((await cache.keys()).map(r=>new URL(r.url).pathname))
+  if(state.paths.some(p=>!names.has(p)))throw Error('The download is incomplete. Retry while connected.')
   await (await caches.open(META)).put(KEY,new Response(JSON.stringify(state),{headers:{'Content-Type':'application/json'}}))
-  for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==key&&k!==META)await caches.delete(k)
-  return {...await verifiedStatus(),updated:old.ready}
+  // A successful metadata switch is the commit point. Old-cache cleanup is best
+  // effort; do not invalidate the committed version if cleanup fails.
+  try{for(const k of await caches.keys())if(k.startsWith(PREFIX)&&k!==key&&k!==META)await caches.delete(k)}catch{}
+  return {ready:true,version:state.version,bytes:state.bytes,count:state.paths.length,downloadedAt:state.downloadedAt,updated:old.ready}
  }catch(e){
   // Keep the previous complete version intact. A partial new cache is never active.
   if(!old.ready||old.version!==m.version)await caches.delete(key)

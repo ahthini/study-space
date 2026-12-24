@@ -41,7 +41,7 @@ const studyTools=(()=>{
    const key=type+topic(x)
    if(get('@lab44/'+key).miss)add(names[x.m]+' · '+x.title,type==='N'?'Calculation to retry':'Written answer to retry','Retry question',()=>{box.close();practiceTopic(key)})
   }
-  if(!box.querySelector('article'))box.insertAdjacentHTML('beforeend','<p>'+(tab==='mistake'?'No mistakes saved yet. Missed quiz answers and practice retries will appear here.':'Use Bookmark inside a guide to save a section or a highlighted passage.')+'</p>')
+  if(!box.querySelector('article'))box.insertAdjacentHTML('beforeend','<p>'+(tab==='mistake'?'No mistakes saved yet. Missed quiz answers and practice retries will appear here.':'In a guide, open More → Bookmark to save the current section or a highlighted passage.')+'</p>')
  }
  function jump(d,rec){
   const target=d.getElementById(rec.section)||d.querySelector('main')
@@ -52,7 +52,7 @@ const studyTools=(()=>{
    else d.defaultView.location.hash=rec.section
   }
   setTimeout(()=>{
-   const match=rec.anchor&&[...target.querySelectorAll('p,h3,li,legend,strong,b,summary')].find(n=>clean(n).includes(rec.anchor))
+   const match=rec.anchor&&[...target.querySelectorAll('p,h1,h2,h3,li,legend,strong,b,summary')].find(n=>clean(n).includes(rec.anchor))
    for(let p=match?.parentElement;p;p=p.parentElement)if(p.matches('details'))p.open=true
    const node=match||target
    node.scrollIntoView({block:match?'center':'start'})
@@ -280,6 +280,7 @@ const studyTools=(()=>{
  function attach(d,x){
   const usable=d.body&&d.contentType.includes('html')&&!x.url.endsWith('.pdf')
   $('save64').hidden=$('exam64').hidden=!usable
+  $('learnGuide2').hidden=!usable||!!x.bonus
   if(!usable)return
   const make=(tag,cls,text)=>{
    const el=d.createElement(tag);el.className=cls;el.textContent=text
@@ -308,6 +309,16 @@ const studyTools=(()=>{
   @media print{.rail64,.step64,.recall64{display:none!important}body .whyPanel>.hide64.hide64{display:block!important}}
   `)
   const theme=getComputedStyle(document.body)
+  const isLight=document.body.classList.contains('light53')
+  d.documentElement.toggleAttribute('data-ss-light',isLight)
+  if(isLight){
+   for(const cell of d.querySelectorAll('.pixelrow span[style]')){
+    const match=cell.style.backgroundColor.match(/^rgb\((\d+),\s*(\d+),\s*(\d+)\)$/)
+    if(!match)continue
+    const lum=match.slice(1).map(Number).map(v=>{const u=v/255;return u<=.04045?u/12.92:((u+.055)/1.055)**2.4}).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0)
+    cell.style.color=lum>.179?'#000':'#fff'
+   }
+  }
   const tokens=['base','panel','soft','accent','ink','subtle','inner'].filter(k=>theme.getPropertyValue('--'+k)).map(k=>'--ss-'+k+':'+theme.getPropertyValue('--'+k)).join(';')
   css.textContent+=`
   @media screen{
@@ -325,6 +336,37 @@ const studyTools=(()=>{
    #print,#theme,#font,#size,#answers,.rail64 button:not(.learn65),button[onclick*="print("]{display:none!important}
   }`
   css.textContent+=`
+  @media screen{
+   html[data-ss-light]{color-scheme:light}
+   html[data-ss-light] body{
+    color-scheme:light!important;
+    --subject64:${['#08675b','#17568d','#864308'][x.m]}!important;
+    --ink:#252442!important;--muted:#4d526a!important;--teal:var(--subject64)!important;--gold:#805000!important;
+    --accent:var(--subject64)!important;--soft:#e6eaff!important;--code:#e6eaff!important;--line:#8491b0!important;
+   }
+   html[data-ss-light] body :is(.learnStep,.wxLesson,.whyPanel,.quick18,.studybox,.mcq,.mastery){color:var(--ink)!important}
+   html[data-ss-light] body :is(.learnStep,.wxLesson,.whyPanel,.quick18) :is(p,li,strong,b,span,label,output,h1,h2,h3,h4,small,summary,figcaption,caption,a):not(svg *):not(.pixelrow *){
+    color:var(--ink)!important
+   }
+   html[data-ss-light] body :is(.learnStep,.wxLesson,.whyPanel,.quick18) :is(small,figcaption){color:var(--muted)!important}
+   html[data-ss-light] body :is(.learnStep,.wxLesson,.whyPanel,.quick18) :is(a,summary,.wxLabel){color:var(--subject64)!important}
+   html[data-ss-light] body :is(.learnStep,.wxLesson,.whyPanel,.quick18) :is(details,.trace span,.fork span,.wxFlow>div,th,td){background:var(--soft)!important;color:var(--ink)!important;border-color:var(--line)!important}
+   html[data-ss-light] body :is(button,input:not([type=checkbox],[type=radio],[type=range]),textarea,select){background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
+   html[data-ss-light] body :is(button.primary,button.advance,button[aria-pressed=true]){background:var(--subject64)!important;color:#fff!important}
+   html[data-ss-light] body :is(button.good,button.right,.choice.correct,.choice.right,.feedback.right){background:#d7f0df!important;color:#146132!important;border-color:#237449!important}
+   html[data-ss-light] body :is(button.bad,button.wrong,.choice.wrong,.feedback.wrong){background:#fbe4e4!important;color:#8b2227!important;border-color:#ad3336!important}
+   html[data-ss-light] body :is(.kicker,.eyebrow,.section-label,.section-number,.learningObjectivesSS>strong){color:var(--subject64)!important}
+   html[data-ss-light] body .ring64 span{background:var(--panel)!important;color:var(--subject64)!important}
+   html[data-ss-light] body .wxLesson .wxFig figcaption{color:#e1eef4!important}
+   ${x.url.endsWith('FML_Maths_Workbook.html')?`
+   html[data-ss-light] body :is(article,footer){background:var(--panel)!important;color:var(--ink)!important;border-color:var(--line)!important}
+   html[data-ss-light] body :is(a,summary,small,label,nav a){color:var(--subject64)!important}
+   html[data-ss-light] body nav a.active{background:var(--soft)!important}
+   html[data-ss-light] body :is(strong,output){color:var(--gold)!important}
+   html[data-ss-light] body :is(.muted){color:var(--muted)!important}
+   html[data-ss-light] body :is(.formula,.equation){background:var(--code)!important;color:var(--ink)!important}
+   `:''}
+  }
    .passed67{background:color-mix(in srgb,var(--subject64) 16%,transparent)!important}
    .passed67::after{content:' ✓';color:var(--subject64)}
    body button.learn65{margin:12px 0;padding:10px 15px;border-radius:12px;color:var(--subject64);background:var(--ss-soft);cursor:pointer}
@@ -433,7 +475,7 @@ const studyTools=(()=>{
   const save=(section,quote='')=>{
    const title=clean(section.querySelector('h2,h3'))||x.title
    const text=quote||title
-   put('bookmark/'+x.url+'/'+section.id+'/'+text.slice(0,72),{url:x.url,section:section.id,text,anchor:quote.slice(0,70)})
+   put('bookmark/'+x.url+'/'+section.id+'/'+text.slice(0,72),{url:x.url,section:section.id,text,anchor:quote.replace(/\s+/g,' ').slice(0,70)})
    notify('Saved to My notebook')
    reconcile()
   }
@@ -647,10 +689,18 @@ const studyTools=(()=>{
   },true)
   d.addEventListener('change',()=>setTimeout(refresh,50))
   refresh()
+  let lastQuote='',lastSection=null
+  const rememberSelection=()=>{
+   const selection=d.getSelection(),quote=selection?.toString().trim()
+   if(quote){lastQuote=quote.slice(0,500);lastSection=sections.find(n=>n.contains(selection.anchorNode))||selection.anchorNode?.parentElement?.closest('section[id],article[id]')}
+  }
+  d.addEventListener('selectionchange',rememberSelection)
+  d.addEventListener('pointerdown',()=>{lastQuote='';lastSection=null},true)
   $('save64').onclick=()=>{
+   rememberSelection()
    const selection=d.getSelection()
-   const section=selection?.toString().trim()&&selection.anchorNode?.parentElement?.closest('section,article')||sections.find(n=>n.getBoundingClientRect().bottom>0&&n.getBoundingClientRect().top<d.defaultView.innerHeight)||d.querySelector('main')||d.body
-   save(section,selection?.toString().trim().slice(0,500))
+   const section=lastQuote&&lastSection||selection?.toString().trim()&&selection.anchorNode?.parentElement?.closest('section,article')||sections.find(n=>n.getBoundingClientRect().bottom>0&&n.getBoundingClientRect().top<d.defaultView.innerHeight)||d.querySelector('main')||d.body
+   save(section,lastQuote||selection?.toString().trim().slice(0,500));lastQuote='';lastSection=null
    $('save64').textContent='Saved ✓'
    setTimeout(()=>$('save64').textContent='Bookmark',1300)
   }
@@ -688,7 +738,7 @@ const learning66=(()=>{
   return event.earned
  }
  function insights(box,m,rows){
-  const list=mastery2.history().filter(t=>t.m===m),first=new Map()
+  const list=mastery2.history().filter(t=>t.m===m&&mastery2.validEvidence(t)),first=new Map()
   const wrap=document.createElement('details')
   wrap.innerHTML='<summary>Progress graphs and Pip’s suggestions</summary><select aria-label="Period"><option value="7">7 days</option><option value="30" selected>30 days</option><option value="0">All time</option></select> <select aria-label="Graph">'+['Accuracy by day','Weekly topics','Study activity','First recorded attempts','Later-day retries','Misses by exercise'].map(t=>'<option>'+t+'</option>').join('')+'</select><div></div>'
   wrap.open=true;box.querySelector('header').after(wrap)

@@ -3,6 +3,19 @@ const timesFor=x=>x.bonus?'60–90':ranges[x.m].split(' ')[x.r]
 const palette=[['Midnight',1],['Forest',5],['Ocean',10],['Plum',15],['Sunset',20],['Final glow',25]]
 const ls=localStorage
 const get=(k,f={})=>JSON.parse(ls.getItem(k)||'null')??f
+// Keep historical totals unchanged. New completed focus sessions have distinct
+// immutable keys, so offline desktop and phone work can merge without losing minutes.
+const focusEventPrefix='@focus2/session/',focusTimerKey='@focus2/timer-local'
+function focusMinutes(day){
+ let total=0
+ try{const old=Number(get('focus')[day]);if(Number.isFinite(old)&&old>=0)total=old}catch{}
+ for(const key of Object.keys(ls)){
+  if(!key.startsWith(focusEventPrefix))continue
+  try{const v=get(key);if(v.day===day&&Number.isInteger(v.minutes)&&v.minutes>0&&v.minutes<=120)total+=v.minutes}catch{}
+ }
+ return total
+}
+
 function legacyXP(){
  return recallXP()+(profile.carryXP||0)+Object.keys(ls).filter(k=>k.startsWith('@xp30/quiz/')).reduce((n,k)=>n+(Number(ls[k])||0),0)+25*Object.keys(profile.done).length+100*Object.keys(get('full')).length
 }
@@ -31,7 +44,7 @@ function enhance(all,today){
  const valid=x=>!x.bonus&&profile.dates[x.m]>today&&(!eve.length||eve.includes(x.m))
  const reviews=all.filter(valid).flatMap(x=>['W','N'].map(t=>{const key=t+([0,10,21][x.m]+x.r);return {...x,key,...get('@lab44/'+key)}})).filter(x=>x.due<=Date.parse(today)/86400000).sort((a,b)=>Number(!!b.miss)-Number(!!a.miss)||a.due-b.due).slice(0,2)
  const percent=goalXP?Math.min(100,Math.round(100*earned/goalXP)):0
- const focus=get('focus')[today]||0
+ const focus=focusMinutes(today)
  $('coach').innerHTML='<div class=hero><button data-pip aria-label="Say hello to Pip">'+pet(total)+'</button><div class=grow><em>Level '+level+' · '+ranks31[level-1]+'</em><progress value="'+(total-thresholds[level-1])+'" max="'+((thresholds[level]||total+1)-thresholds[level-1])+'"></progress><small>'+total+' XP · '+(level===25?'Top level':(thresholds[level]-total)+' XP to the next level')+' · '+focus+' min focused</small><small style="display:block">Today · '+earned+' XP'+(goalXP?' / '+goalXP+' XP daily goal':'')+'</small></div><div class=ring style="--fill:'+percent+'%"><b>'+percent+'%</b></div></div>'
  if(level>prior)$('coach').querySelector('button').click()
  learning66.wave(today,goalXP,earned)
@@ -182,32 +195,58 @@ function initSpace(){
  $('reader').addEventListener('close',()=>{if(profile&&$('setup').hidden)render()})
  $('export').onclick=()=>studyBackup.exportBackup($('export'))
  $('restore').onchange=async()=>{await studyBackup.restoreFile($('restore').files[0]);$('restore').value=''}
- let duration=Number(ls.duration66)||25,rest=false,left=duration*60,end=0
- $('phase').insertAdjacentHTML('afterend','<label>Focus minutes <input id=duration66 type=number min=1 max=120 style="width:6em"></label>')
+ let duration=Math.min(120,Math.max(1,Math.floor(Number(ls.duration66)||25))),rest=false,left=duration*60,end=0,sessionId=null
+ const newFocusId=()=>globalThis.crypto?.randomUUID?.()||Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)
+ function readTimer(){
+  try{
+   const v=JSON.parse(ls.getItem(focusTimerKey)||'null')
+   if(!v||!Number.isInteger(v.duration)||v.duration<1||v.duration>120||typeof v.rest!=='boolean'||!Number.isInteger(v.left)||v.left<0||v.left>7200||!Number.isFinite(v.end)||v.end<0||(v.sessionId!==null&&(typeof v.sessionId!=='string'||!/^[a-z0-9-]{1,100}$/i.test(v.sessionId))))return false
+   ;({duration,rest,left,end,sessionId}=v);return true
+  }catch{return false}
+ }
+ function persistTimer(){
+  try{ls.setItem(focusTimerKey,JSON.stringify({duration,rest,left,end,sessionId}))}catch{notify('Timer state could not be saved on this device. Keep this tab open.')}
+ }
+ readTimer()
+ $('phase').insertAdjacentHTML('afterend','<label>Focus minutes <input id=duration66 type=number min=1 max=120 step=1 style="width:6em"></label>')
  const minutes=$('duration66')
  minutes.value=duration
  minutes.onchange=()=>{
-  if(minutes.value&&minutes.checkValidity()&&!end){duration=+minutes.value;ls.duration66=duration;if(!rest)left=duration*60;tick()}
+  if(minutes.value&&minutes.checkValidity()&&!end){duration=+minutes.value;ls.duration66=duration;if(!rest){left=duration*60;sessionId=null}persistTimer();tick()}
   else minutes.value=duration
  }
  const tick=()=>{
- if(end){
- left=Math.max(0,Math.ceil((end-Date.now())/1000))
- if(!left){
- if(!rest){const a=get('focus'),day=iso(new Date());a[day]=(a[day]||0)+duration;ls.focus=JSON.stringify(a);render()}
- end=0;rest=!rest;left=rest?300:duration*60
+  if(end){
+   left=Math.max(0,Math.ceil((end-Date.now())/1000))
+   if(!left){
+    // Do not consume a completed focus session while damaged learner data awaits recovery.
+    if(!rest&&profileRecovery)return
+    if(!rest&&profile){
+     const id=sessionId||newFocusId(),key=focusEventPrefix+id
+     try{
+      if(ls.getItem(key)===null){ls.setItem(key,JSON.stringify({day:iso(new Date(end)),minutes:duration,at:end}));setTimeout(reconcile,0)}
+      setTimeout(()=>{if(profile&&!profileRecovery&&$('setup').hidden)render()},0)
+     }catch{notify('Focus minutes could not be saved. Free some browser storage and try again.');return}
+    }
+    end=0;rest=!rest;left=rest?300:duration*60;sessionId=null;persistTimer()
+   }
+  }
+  $('minutes').textContent=focusMinutes(iso(new Date()))+' focus minutes today'
+  minutes.disabled=!!end||(!rest&&left!==duration*60)
+  if(document.activeElement!==minutes)minutes.value=duration
+  $('phase').textContent=rest?'Break':'Focus'
+  $('change').textContent=rest?'Back to focus':'Take a break'
+  $('clock').textContent=$('miniClock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
+  $('run').textContent=end?'Pause':'Start'
  }
+ $('run').onclick=()=>{
+  if(end){tick();if(end)end=0}
+  else{if(!rest&&!sessionId)sessionId=newFocusId();end=Date.now()+left*1000}
+  persistTimer();tick()
  }
- $('minutes').textContent=(get('focus')[iso(new Date())]||0)+' focus minutes today'
- minutes.disabled=!!end||(!rest&&left!==duration*60)
- $('phase').textContent=rest?'Break':'Focus'
- $('change').textContent=rest?'Back to focus':'Take a break'
- $('clock').textContent=$('miniClock').textContent=String(Math.floor(left/60)).padStart(2,'0')+':'+String(left%60).padStart(2,'0')
- $('run').textContent=end?'Pause':'Start'
- }
- $('run').onclick=()=>{end=end?0:Date.now()+left*1000;tick()}
- $('reset').onclick=()=>{end=0;left=rest?300:duration*60;tick()}
+ $('reset').onclick=()=>{end=0;left=rest?300:duration*60;sessionId=null;persistTimer();tick()}
  $('change').onclick=()=>{rest=!rest;$('reset').click()}
+ window.addEventListener('storage',e=>{if(e.key===focusTimerKey){if(!readTimer()){rest=false;left=duration*60;end=0;sessionId=null}tick()}})
  tick();setInterval(tick,500)
  let pipCapability=null,pipCapabilitySeq=0
  const status=document.createElement('div');status.id='pipCapabilityStatus';status.className='pipCapabilityStatus';status.setAttribute('aria-live','polite')

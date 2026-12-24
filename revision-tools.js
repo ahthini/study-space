@@ -111,7 +111,7 @@ function setup(mock){
  const mins=mock?Number($('minutes99').value):0
  if(mock&&!mins){$('hint99').textContent='Choose 1–180 minutes.';return}
  const available=selected(),n=Math.min(available.length,+$('count99').value)
- const today=dayNo(iso(new Date())),history=mastery2.history()
+ const today=dayNo(iso(new Date())),history=mastery2.history().filter(mastery2.validEvidence)
  for(const x of available){
  const wk=history.filter(h=>h.m===x.m&&h.r===x.r)
  const own=wk.filter(h=>h.key===x.key),last=own.at(-1)
@@ -131,7 +131,8 @@ function setup(mock){
  for(let i=x.opts.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[x.opts[i],x.opts[j]]=[x.opts[j],x.opts[i]]}
  items.push(x)
  }
- session={items,mock,i:0,minutes:mins,id:Date.now()+'-'+Math.random().toString(36).slice(2),end:mock?Date.now()+mins*60000:0}
+ const startedAt=Date.now()
+ session={items,mock,i:0,minutes:mins,id:startedAt+'-'+Math.random().toString(36).slice(2),startedAt,end:mock?startedAt+mins*60000:0}
  save();draw()
  }
 }
@@ -146,6 +147,12 @@ function record(x,ok,attempted=true,selfMarked=false){
 function finish(){
  if(session.done)return
  session.done=true
+ if(session.mock){
+  const end=Number(session.end),start=Number(session.startedAt)||end-Number(session.minutes)*60000
+  const finishedAt=Math.min(Date.now(),end)
+  session.finishedAt=finishedAt
+  session.elapsedSeconds=Number.isFinite(start)&&Number.isFinite(finishedAt)?Math.max(0,Math.round((finishedAt-start)/1000)):null
+ }
  for(const x of session.items)if(x.opts.length&&x.pick!=null)record(x,x.pick===x.a)
  save()
 }
@@ -213,7 +220,8 @@ function results(){
  const marked=items.filter(x=>x.opts.length&&x.pick!=null)
  const missed=marked.filter(x=>x.pick!==x.a)
  const topics=[...new Set(missed.map(x=>names[x.m]+' '+weekName(x.m,x.r)))]
- const box=panel(mock?'Mock review':'Session review','<h3>'+ (marked.length?(marked.length-missed.length)+' / '+marked.length+' attempted MCQs correct':'No MCQs attempted')+'</h3><p>'+items.filter(x=>!x.pick?.trim()&&!x.paper).length+' blank · Written answers are self-reviewed.</p>'+(topics.length?'<p>Revisit '+topics.join(', ')+'</p>':'')+'<button id=again99>New session</button>')
+ const elapsed=mock?(Number.isFinite(session.elapsedSeconds)?'<p>Time used: '+Math.floor(session.elapsedSeconds/60)+' min '+session.elapsedSeconds%60+' sec / '+esc(session.minutes)+' min allowed.</p>':'<p>Time allowed: '+esc(session.minutes)+' min. Actual elapsed time was not recorded for this older session.</p>'):''
+ const box=panel(mock?'Mock review':'Session review',elapsed+'<h3>'+ (marked.length?(marked.length-missed.length)+' / '+marked.length+' attempted MCQs correct':'No MCQs attempted')+'</h3><p>'+items.filter(x=>!x.pick?.trim()&&!x.paper).length+' blank · Written answers are self-reviewed.</p>'+(topics.length?'<p>Revisit '+topics.join(', ')+'</p>':'')+'<button id=again99>New session</button>')
  items.forEach((x,i)=>{
  const el=document.createElement('details')
  el.innerHTML='<summary>'+(i+1)+' · '+names[x.m]+' · '+weekName(x.m,x.r)+' · '+(x.difficulty||'Unrated')+' · '+(!x.pick?.trim()&&!x.paper?'Blank':!x.opts.length?'Self-review':x.pick===x.a?'Correct':'Revisit')+(x.earned?' · +'+x.earned+' XP':'')+'</summary><p>'+esc(x.q)+'</p><p style="white-space:pre-wrap">Your answer · '+esc(x.pick||(x.paper?'Worked on paper':'—'))+'</p>'+solution(x)

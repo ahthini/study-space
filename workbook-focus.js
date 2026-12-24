@@ -33,14 +33,25 @@ const workbookFocus=(()=>{
    more=document.createElement('details');more.id='readerMoreSS';const summary=document.createElement('summary');summary.textContent='More ▾';summary.setAttribute('aria-label','More workbook tools');more.append(summary)
    const holder=document.createElement('div');holder.setAttribute('role','group');holder.setAttribute('aria-label','Additional workbook tools');more.append(holder)
    // Secondary study tools belong in More. Legacy disabled tools stay hidden.
-   for(const id of ['notes64','learnGuide2']){const b=bar.querySelector('#'+id);if(b)holder.append(b)}
+   for(const id of ['notes64','learnGuide2','save64']){const b=bar.querySelector('#'+id);if(b)holder.append(b)}
+   // DOM focus sequence follows the visible primary toolbar order.
+   for(const selector of ['#back','[data-room]','.calc97','#side53','#finish','#ask']){
+    const b=bar.querySelector(selector);if(b)bar.append(b)
+   }
    bar.append(more)
    const dictionary=document.createElement('button');dictionary.id='readerDictionarySS';dictionary.type='button';dictionary.textContent='Dictionary';holder.append(dictionary)
    holder.addEventListener('click',e=>{if(e.target.closest('button'))more.open=false})
    document.addEventListener('pointerdown',e=>{if(more.open&&!more.contains(e.target))more.open=false})
-   more.addEventListener('keydown',e=>{if(e.key==='Escape'){more.open=false;summary.focus()}})
+   const closeEscape=e=>{if(e.key==='Escape'&&more.open){e.preventDefault();e.stopPropagation();more.open=false;summary.focus()}}
+   document.querySelector('#reader').addEventListener('keydown',closeEscape,true)
+   document.querySelector('#reader').addEventListener('cancel',e=>{if(more.open){e.preventDefault();more.open=false;summary.focus()}})
   }
   more.open=false
+  if(doc&&!doc.__ssMoreDismiss){
+   doc.__ssMoreDismiss=true
+   doc.addEventListener('pointerdown',()=>{if(more.open)more.open=false},true)
+   doc.addEventListener('keydown',e=>{if(e.key==='Escape'&&more.open){e.preventDefault();e.stopPropagation();more.open=false;more.querySelector('summary').focus()}},true)
+  }
   const dictionary=bar.querySelector('#readerDictionarySS')
   const dock=doc?.querySelector('#whyDock,#words')
   dictionary.hidden=!dock

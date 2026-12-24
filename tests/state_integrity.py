@@ -47,6 +47,16 @@ class StateTests(unittest.TestCase):
         state,_=merge_state({}, {'history66':[None,js([a])]})
         v,c=merge_state(state,{'history66':[None,js([b])]})
         self.assertEqual(json.loads(v['history66']),[a,b]);self.assertFalse(c)
+    def test_independent_focus_sessions_and_repeat(self):
+        legacy={'focus':js({'2026-12-24':25})}
+        mac={'day':'2026-12-24','minutes':25,'at':1}
+        phone={'day':'2026-12-24','minutes':20,'at':2}
+        a,_=merge_state(legacy,{'@focus2/session/mac':[None,js(mac)]})
+        b,conflicts=merge_state(a,{'@focus2/session/phone':[None,js(phone)]})
+        c,repeated=merge_state(b,{'@focus2/session/mac':[None,js(mac)]})
+        self.assertFalse(conflicts);self.assertFalse(repeated)
+        self.assertEqual(b,c)
+        self.assertEqual(json.loads(c['focus'])['2026-12-24']+sum(json.loads(v)['minutes'] for k,v in c.items() if k.startswith('@focus2/session/')),70)
     def test_conflict_recovery_keeps_remote_and_local(self):
         v,c=self.merge('notes',{'text':'old'},{'text':'remote'},{'text':'local'})
         self.assertEqual(v['text'],'remote');self.assertEqual(c[0]['proposed'],{'value':'local'})

@@ -421,7 +421,7 @@ body>header #controls [data-room]{margin-left:auto}
 #teach65 div>span{display:inline-block;padding:16px}
 #teach65 textarea{min-height:100px}
 @media(max-width:540px){#teach65 nav{display:grid;grid-template-columns:1fr 1fr}#teach65 nav button{width:100%}}
-#reader :is(#save64,#exam64,#dim){display:none!important}
+#reader :is(#exam64,#dim){display:none!important}
 #reader .tools,#tutor,#revision,#studio,#lab44{background:var(--panel)}
 #tutor :is(button,textarea),#teach65 :is(select,textarea,input,.path65){background:var(--soft)}
 #coach [data-sky]{position:relative}
@@ -807,3 +807,26 @@ body>header #controls [data-room]{margin-left:0}
 #offlineDialog header{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px}
 #offlineDialog h2{margin:0}#offlineDialog progress{width:100%;margin:8px 0}
 #offlineDialog .bar53{gap:8px}#offlineDialog .bar53 button{min-height:42px}
+
+
+/* Complete light UI palette. Keep intentionally dark theme swatches only. */
+body.light53,body.light53[data-skin]{
+ --base:#f1f3ff;--panel:#fff;--surface:#fff;--deep:#f1f3ff;--soft:#e6eaff;--inner:#e0e5f7;
+ --ink:#252442;--subtle:#4d526a;--muted:#4d526a;--accent:#4936a3;--highlight:#4936a3;
+ --primary:#4936a3;--rim:#8491b0;--rule:#c3c9de;--edge:#8491b0;--tint:#e0e5f7;
+ color:var(--ink);color-scheme:light;scrollbar-color:var(--rim) var(--base)
+}
+body.light53 [data-m="0"]{--tone:#08675b;--wash:#d9f0e9}
+body.light53 [data-m="1"]{--tone:#17568d;--wash:#deebfa}
+body.light53 [data-m="2"]{--tone:#864308;--wash:#fae9d4}
+body.light53 :is(#studio,#lab44){color-scheme:light;background:var(--panel);color:var(--ink)}
+body.light53 :is(#studio,#lab44) :is(p,small,em){color:var(--subtle)}
+body.light53 .pathsteps2 button[aria-current=step],body.light53 button.primary{color:#fff;background:var(--primary)}
+body.light53 :is(#revision [role=alert],#error){color:#825100}
+body.light53 #themes61 button[data-skin]{color:#f4f3ff}
+body.light53 #themes61 button[data-skin] :is(p,span,small,em){color:#f4f3ff}
+body.light53 .month button.sessionDot56{color:#fff}
+body.light53 #toast{color:#fff}
+body.light53 #lab44 button:is(.primary,:hover){color:#fff;background:var(--primary)}
+body.light53 #lab44 output{color:#805000}
+body.light53 :is(#controls button,#dashboard button):not(.primary):not([data-skin]):not(:hover){color:var(--ink)}

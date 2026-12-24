@@ -1,6 +1,6 @@
 /* Installable private offline revision. Study data remains in browser storage. */
 const offlineStudy=(()=>{
- let status={ready:false},busy=false,registration=null,opened=false,macReachable=null
+ let status={ready:false},busy=false,registration=null,opened=false,macReachable=null,updateAvailable=false,checking=false,checkAgain=false,epoch=0
  const capable=()=>window.isSecureContext&&'serviceWorker' in navigator&&'caches' in window
  const phone=()=>location.protocol==='https:'&&!localPC
  const fmt=n=>(n/1048576).toFixed(1)+' MB'
@@ -28,15 +28,29 @@ const offlineStudy=(()=>{
  function display(){
   const label=document.getElementById('offlineStatus'),hint=document.getElementById('offlineHint')
   if(!label||!hint)return
-  label.textContent=status.ready?'Downloaded · '+status.count+' files · '+fmt(status.bytes):'Not downloaded on this device'
-  hint.textContent=status.ready?'Revision works even when your Mac is off. Keep this browser/Home Screen app installed. Sync automatically resumes when the Mac is reachable and the app is open.':'Pair and sync while your Mac is on, then download once. Keep this screen open until it finishes.'
-  const download=document.getElementById('offlineDownload');if(download){download.textContent=status.ready?'Update downloaded workbooks':'Download workbooks for offline study';download.disabled=busy||!capable()}
+  label.textContent=!capable()?'Private HTTPS required':status.ready?'Downloaded · '+status.count+' files · '+fmt(status.bytes):'Not downloaded on this device'
+  hint.textContent=!capable()?'Use the secure offline-phone pairing link from your Mac; this HTTP address cannot install an offline app.':status.ready?(updateAvailable?'Update available. Your current offline copy still works. Reconnect to the Mac to download the new version when convenient.':'Revision works even when your Mac is off. Keep this browser/Home Screen app installed. Sync automatically resumes when the Mac is reachable and the app is open.'):'Pair and sync while your Mac is on, then download once. Keep this screen open until it finishes.'
+  const download=document.getElementById('offlineDownload');if(download){download.textContent=status.ready?'Update downloaded workbooks':'Download workbooks for offline study';download.disabled=busy||!capable()||!navigator.onLine}
   const clear=document.getElementById('offlineClear');if(clear)clear.disabled=busy||!status.ready
-  const badge=document.getElementById('offlineBadge');if(badge)badge.textContent=status.ready?'Offline ready':'Offline setup'
+  const badge=document.getElementById('offlineBadge');if(badge)badge.textContent=status.ready?(updateAvailable?'Offline ready · Update available':'Offline ready'):'Offline setup'
+  const guide=document.getElementById('offlineGuideOpen');if(guide)guide.textContent=updateAvailable?'Manage offline study · Update available':'Manage offline study'
  }
+ // Check on open/reconnection, not on every sync heartbeat. The cached
+ // version stays active until the learner chooses to download a complete update.
  async function check(){
-  if(!capable())return
-  try{status=await request('status');display()}catch{}
+  if(!capable()||busy)return
+  if(checking){checkAgain=true;return}
+  checking=true;const token=epoch
+  try{
+   const downloaded=await request('status')
+   if(token!==epoch||busy)return
+   status=downloaded;if(!status.ready)updateAvailable=false;display()
+   if(!status.ready||!navigator.onLine)return
+   const latest=await request('check')
+   if(token!==epoch||busy)return
+   status=latest.downloaded;updateAvailable=!!latest.update;display()
+  }catch{/* Keep the last known complete status and update notice when unreachable. */}
+  finally{checking=false;if(checkAgain){checkAgain=false;check()}}
  }
  function open(){
   const dialog=document.getElementById('offlineDialog');if(!dialog)return
@@ -44,30 +58,35 @@ const offlineStudy=(()=>{
  }
  async function download(){
   if(busy)return
+  if(!navigator.onLine){document.getElementById('offlineProgress').textContent='Reconnect to the Mac to download workbooks.';return}
   if(!capable()){document.getElementById('offlineProgress').textContent='This address cannot store offline workbooks. On your Mac, use Set up offline phone to obtain the private HTTPS address.';return}
   if(!profile||!localStorage.getItem('@spaceSync2')||!mastery2.base()){document.getElementById('offlineProgress').textContent='Connect to the Mac and let your study progress sync before downloading.';return}
-  busy=true;display();const note=document.getElementById('offlineProgress'),meter=document.getElementById('offlineMeter')
+  busy=true;epoch++;display();const note=document.getElementById('offlineProgress'),meter=document.getElementById('offlineMeter')
   note.textContent='Preparing the download…';meter.hidden=false;meter.value=0
   try{
    if(navigator.storage?.persist)try{await navigator.storage.persist()}catch{}
    status=await request('download',p=>{meter.max=p.total||1;meter.value=p.complete;note.textContent='Downloading '+p.complete+' / '+p.total+' files · '+fmt(p.bytes)+' of '+fmt(p.totalBytes)})
-   meter.value=meter.max
-   note.textContent=status.updated?'Updated. Refresh or reopen Study Space to use the new copy.':'Ready. You can now study without the Mac. Pip and new PDF uploads still need the Mac. Existing imported private PDFs are not downloaded.'
-  }catch(e){note.textContent=e.message||'Download did not finish. Try again when connected.';await check()}
-  finally{busy=false;display()}
+   updateAvailable=false;meter.value=meter.max
+   note.textContent=status.unchanged?'Already up to date. Your downloaded workbooks are ready.':status.updated?'Updated. Refresh or reopen Study Space to use the new copy.':'Ready. You can now study without the Mac. Pip and new PDF uploads still need the Mac. Existing imported private PDFs are not downloaded.'
+  }catch(e){
+   // Only claim the previous copy is usable after the worker verifies it.
+   try{status=await request('status')}catch{status={ready:false}}
+   note.textContent=(e.message||'Download did not finish. Try again when connected.')+(status.ready?' Your previous offline copy is still available.':'')
+  }
+  finally{busy=false;display();check()}
  }
  async function clear(){
   if(busy||!confirm('Remove downloaded workbooks from this device? Your study progress will stay.'))return
-  try{status=await request('clear');display();document.getElementById('offlineProgress').textContent='Offline copy removed. Your progress has not been deleted.'}catch(e){document.getElementById('offlineProgress').textContent=e.message}
+  epoch++;try{status=await request('clear');updateAvailable=false;display();document.getElementById('offlineProgress').textContent='Offline copy removed. Your progress has not been deleted.'}catch(e){document.getElementById('offlineProgress').textContent=e.message}
  }
  async function revoked(){
   if(!capable())return
-  try{status=await request('clear');display()}catch{}
+  epoch++;try{status=await request('clear');updateAvailable=false;display()}catch{}
  }
  function init(){
   if(opened)return;opened=true
   const section=document.createElement('section');section.id='offlineGuide'
-  section.innerHTML='<h2>Offline revision</h2><p>Pair through the private HTTPS phone address while the Mac is on. In iPhone Safari, use Share → Add to Home Screen. Open Study Space from the new Home Screen icon while online, pair again if prompted and select Download workbooks. Keep the screen open until the download finishes.</p><details><summary>One-time private HTTPS setup on the Mac</summary><p>If your Mac does not already have Study Space on its private Tailscale HTTPS address, a Mac administrator can run the following command in Terminal. Do not enable Funnel or public sharing.</p><code style="overflow-wrap:anywhere;display:block;user-select:all">/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=443 http://127.0.0.1:8515</code><p>Then return to Connect a phone and select Set up offline phone.</p></details><button id="offlineGuideOpen" type="button">Manage offline study</button>'
+  section.innerHTML='<h2>Offline revision</h2><p>Pair through the private HTTPS phone address while the Mac is on. On iPhone Safari, use Share → Add to Home Screen. Open the new Home Screen icon while online, pair again if prompted and select Download workbooks. Keep the screen open until it says Offline ready.</p><details><summary>One-time private HTTPS setup on the Mac</summary><ol><li>Install and connect Tailscale on your computer and phone using your own private network. Keep Study Space running on the Mac during setup. Ask your network administrator to enable MagicDNS and HTTPS certificates if they are not enabled.</li><li>In the Tailscale machine list, find the computer’s full MagicDNS name ending in <code>.ts.net</code>. In your personal Study Space data folder <code>~/.study-space/</code>, create a plain text file named <code>offline-host</code> (no file extension). Put only that hostname in it, without <code>https://</code>, a port or slash. If already configured correctly, leave it unchanged. Do not share the hostname or commit this file.</li><li>A Mac administrator can enable private HTTPS by running this command in Terminal:<code style="overflow-wrap:anywhere;display:block;user-select:all">/Applications/Tailscale.app/Contents/MacOS/Tailscale serve --bg --https=443 http://127.0.0.1:8515</code>Use private Tailscale Serve, never Funnel or public sharing. If the CLI is on your PATH, use <code>tailscale serve</code> instead. <a href="https://tailscale.com/docs/reference/tailscale-cli/serve" target="_blank" rel="noopener noreferrer">Tailscale Serve instructions</a>.</li><li>On the Mac return to Connect a phone → Set up offline phone. On the phone open the private HTTPS link and enter the temporary pairing code shown on the Mac. Follow the Home Screen download steps above.</li></ol><p>If pairing reports HTTPS unavailable, check the full hostname in <code>offline-host</code>, that Tailscale is connected, Study Space is running and the private Serve command succeeded. Wait a few seconds and retry. Setup verified on Mac and iPhone; Windows setup has not been physically verified.</p></details><button id="offlineGuideOpen" type="button">Manage offline study</button>'
   document.getElementById('guide').insertBefore(section,document.getElementById('pairing'))
   document.getElementById('offlineGuideOpen').onclick=open
   const dialog=document.createElement('dialog');dialog.id='offlineDialog';dialog.setAttribute('aria-label','Offline study')
@@ -86,6 +105,8 @@ const offlineStudy=(()=>{
   display();if(capable())check()
   // Check readiness again when reopening the installed app.
   document.addEventListener('visibilitychange',()=>{if(!document.hidden&&capable())check()})
+  window.addEventListener('online',()=>{display();check()})
+  window.addEventListener('offline',display)
  }
- return {init,open,ready:()=>status.ready,revoked,connection:ok=>{macReachable=!!ok},canConnect:()=>navigator.onLine&&macReachable!==false}
+ return {init,open,ready:()=>status.ready,revoked,connection:ok=>{const reconnected=!!ok&&macReachable!==true;macReachable=!!ok;if(reconnected&&opened)check()},canConnect:()=>navigator.onLine&&macReachable!==false}
 })()

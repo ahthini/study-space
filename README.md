@@ -196,7 +196,7 @@ Offline study requires a private HTTPS address, not the online-only HTTP pairing
 4. In Study Space on the computer, go to **More tools → How to → Connect a phone → Set up offline phone**. On iPhone open the private HTTPS link in Safari and enter the temporary code displayed on the computer.
 5. In Safari choose **Share → Add to Home Screen**. Open the new icon while the computer is reachable, pair again if asked, and choose **Offline setup → Download workbooks for offline study**. Keep the app open until it says **Offline ready**.
 6. You can now revise built-in workbooks, answer quizzes and earn XP while your computer sleeps. Reconnect Tailscale and reopen Study Space when the computer is awake to sync. Live Pip, new PDF imports and immediate sync require the computer. Imported private PDFs are not included in the offline download; keep backups.
-7. When a new app version is installed, reconnect and use **Offline ready → Update downloaded workbooks**. Check readiness before travelling; iOS can evict cached content if storage is low.
+7. When a new app version is installed, reopen Study Space with Tailscale connected and the computer awake. **Offline ready · Update available** appears when a newer version is detected. Open it and choose **Update downloaded workbooks**; if the download is interrupted, your previous complete version stays available. Reopen the app after updating. On the older offline build, update manually once using **Offline ready → Update downloaded workbooks** to receive this indicator. Check readiness before travelling; iOS can evict cached content if storage is low.
 
 
 ## Progress and updates
