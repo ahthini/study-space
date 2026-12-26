@@ -117,7 +117,7 @@ const studyTools=(()=>{
   const scope=card=>{
    if(card.matches('.livequiz .challenge')){
     const heading=cleanText(card.closest('.livequiz')?.previousElementSibling)
-    return heading==='Check your judgement'&&/^q\d+_\d+$/.test(card.id)&&card.closest('section')?.id!=='quiz'
+    return heading==='Check your judgement'&&/^qC?\d+_\d+$/.test(card.id)&&card.closest('section')?.id!=='quiz'
    }
    if(card.matches('.mcqitem')){
     const host=card.closest('.mcq')
@@ -430,7 +430,7 @@ const studyTools=(()=>{
   if(explicitWorkbookGrade)d.addEventListener('study-space-workbook-graded',event=>{
    const card=event.target,g=event.detail||{},week=Number(g.week)
    const validCard=x.m===0?card.matches?.('.mcqitem'):x.m===1?card.matches?.('.studybox .question'):card.matches?.('.q')
-   const validIdentity=x.m===0?/^(?:review\/\d+|topic\/\d+\/entry\/\d+\/(?:definition|keyword))$/:x.m===1?/^case\/\d+\/field\/\d+$/:/^lesson\/\d+\/item\/\d+$/
+   const validIdentity=x.m===0?/^(?:review\/\d+|topic\/\d+\/entry\/\d+\/(?:definition|keyword)|coverage\/\d+\/item\/\d+)$/:x.m===1?/^(?:case\/\d+\/field\/\d+|coverage\/\d+\/item\/\d+)$/:/^lesson\/\d+\/item\/\d+$/
    if(!validCard||g.module!==x.m||!validIdentity.test(g.identity)||typeof g.ok!=='boolean'||!Number.isInteger(week))return
    const r=x.m===1?week:week-1
    if(r<0||r>=(x.m===0?10:11)||x.m!==1&&r!==x.r)return
@@ -461,9 +461,9 @@ const studyTools=(()=>{
   // Stable case/field identities survive shuffled choices, redraws and equivalent cumulative variants.
   if(x.m===2&&!x.bonus&&x.r>=0&&x.r<9)d.addEventListener('study-space-ethics-graded',event=>{
    const card=event.target,detail=event.detail||{},week=Number(detail.week),id=String(detail.key||'')
-   const match=/^F?(\d+)_(\d+)$/.exec(id)
+   const match=/^([FC]?)(\d+)_(\d+)$/.exec(id)
    if(week!==x.r+1||!match||typeof detail.ok!=='boolean'||!card.matches?.('.livequiz .challenge')||card.id!=='q'+id)return
-   const canonical='ethics-workbook/'+week+'/case/'+Number(match[1])+'/field/'+Number(match[2]),help=!!keywordSupport.consumeHelp?.(card)
+   const canonical='ethics-workbook/'+week+(match[1]==='C'?'/coverage/'+Number(match[2])+'/item/':'/case/'+Number(match[2])+'/field/')+Number(match[3]),help=!!keywordSupport.consumeHelp?.(card)
    detail.helped=help
    // Existing first-correct legacy awards are already in the preserved XP baseline. Seed a
    // zero award only for an old item without any new mastery history, never for a fresh/assisted retry.
@@ -868,7 +868,8 @@ const studyTools=(()=>{
   $('exam64').onclick=()=>window.exam64(x.m,x.bonus||x.id!==x.m+'-'+x.r?null:topic(x))
   $('learnGuide2').hidden=!!x.bonus
   $('learnGuide2').onclick=()=>learningPath2.open(x.m,x.r)
-  if(pending?.url===x.url){jump(d,pending);pending=null}
+  if(pending?.url===x.url){jump(d,pending);pending=null;return true}
+  return false
  }
  return {attach,notebook}
 })()

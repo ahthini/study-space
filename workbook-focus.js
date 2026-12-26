@@ -65,6 +65,8 @@ const workbookFocus=(()=>{
   const s=doc.createElement('style');s.id='workbookFocusSS';s.textContent=`
   @media screen{
    body .focusDockSS{display:none!important}
+   body .readerNavLabelSS{display:block;color:var(--teal,var(--accent,currentColor));font-size:.92rem;font-weight:750;letter-spacing:.015em;line-height:1.35;margin:14px 0 5px;padding:0}
+   body .readerNavLabelSS+nav{margin-top:0!important}
    html body .content>.hero,html body header.hero,html body .hero{margin-block:8px 10px!important;padding:14px clamp(12px,3vw,22px)!important;min-height:0!important}
    body .hero-inner{padding:0!important;margin:0!important}
    html body .hero h1{font-size:clamp(24px,3.8vw,33px)!important;line-height:1.18!important;margin:7px 0 9px!important;letter-spacing:-.015em}
@@ -96,6 +98,16 @@ const workbookFocus=(()=>{
   }
   @media print{body .focusAboutSS>summary{display:none!important}body .focusAboutSS{display:block!important}body .focusAboutSS>*{display:block!important}}
   `;doc.head.append(s)
+  // Clearly distinguish the week selector from the sections of the current workbook.
+  if(!x.bonus&&/^\d\/Week_\d+_Revision_Guide\.html$/i.test(x.url)){
+   const sidebar=doc.querySelector('aside.sidebar'),weeks=sidebar?.querySelector('.weeks,.weeklinks,.weeknav'),sections=sidebar?.querySelector('nav')
+   const label=(node,value)=>{
+    if(!node||node.previousElementSibling?.classList.contains('readerNavLabelSS'))return
+    const l=doc.createElement('div');l.className='readerNavLabelSS';l.textContent=value;node.before(l)
+   }
+   label(weeks,'Weeks');if(weeks){weeks.setAttribute('aria-label','Workbook weeks');weeks.setAttribute('role','group')}
+   label(sections,'Sections in this workbook');if(sections)sections.setAttribute('aria-label','Sections in this workbook')
+  }
   // Intro overview and study usage are optional to open; keep title, exam links, navigation, and actual lessons unchanged.
   for(const hero of doc.querySelectorAll('header.hero')){
    const inner=hero.querySelector('.hero-inner')||hero

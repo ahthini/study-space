@@ -1,7 +1,10 @@
 (()=>{let sound
 const scene36=$('scene36'),level36=$('volume36'),toggle36=$('sound36')
 const prefs36='study.sound36'
-let engine36=null,close36
+let engine36=null,close36,media36=null,playEpoch=0
+const appleMobile=/iPad|iPhone|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+const mediaCache=new Map()
+function soundError(message){$('error36').textContent=message;const label=$('play37');label.title=message||'Study ambience';label.setAttribute('aria-label',message?label.textContent+'. '+message:label.textContent)}
 try{
  const prefs=JSON.parse(sessionStorage.getItem(prefs36)||localStorage.getItem(prefs36)||'{}')
  if([...scene36.options].some(o=>o.value===prefs.scene))scene36.value=prefs.scene
@@ -141,8 +144,45 @@ function buffer36(ctx,kind){
  }
  return buf
 }
+// PCM WAV is generated locally from the existing ambience, using no network.
+function mediaURL(kind){
+ if(mediaCache.has(kind))return mediaCache.get(kind)
+ const buffer=buffer36({createBuffer(ch,len,rate){const a=Array.from({length:ch},()=>new Float32Array(len));return {length:len,sampleRate:rate,getChannelData:i=>a[i]}}},kind)
+ const n=buffer.length,rate=buffer.sampleRate,bytes=new ArrayBuffer(44+n*4),v=new DataView(bytes)
+ const tag=(at,t)=>{for(let i=0;i<t.length;i++)v.setUint8(at+i,t.charCodeAt(i))}
+ tag(0,'RIFF');v.setUint32(4,36+n*4,true);tag(8,'WAVE');tag(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,2,true);v.setUint32(24,rate,true);v.setUint32(28,rate*4,true);v.setUint16(32,4,true);v.setUint16(34,16,true);tag(36,'data');v.setUint32(40,n*4,true)
+ const channels=[buffer.getChannelData(0),buffer.getChannelData(1)]
+ for(let j=0;j<n;j++)for(let ch=0;ch<2;ch++)v.setInt16(44+j*4+ch*2,Math.round(Math.max(-1,Math.min(1,channels[ch][j]*.2))*32767),true)
+ const url=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));mediaCache.set(kind,url);return url
+}
+function playMedia36(){
+ const epoch=++playEpoch,kind=scene36.value
+ stop36()
+ if(!media36){
+  media36=new Audio();media36.loop=true;media36.preload='auto'
+  media36.addEventListener('pause',()=>{if(sound?.media===media36&&media36.paused){paused37=sound.kind;offset37=media36.currentTime||0;sound=null;show36();soundError('Sound paused. Tap Play to resume.')}})
+  media36.addEventListener('error',()=>{if(sound?.media===media36){sound=null;show36();soundError('Audio could not start. Tap Play to retry.')}})
+ }
+ const media=media36,url=mediaURL(kind)
+ if(media.src!==url)media.src=url
+ media.volume=Math.min(1,+level36.value/100);media.muted=+level36.value===0
+ const offset=paused37===kind?offset37:0
+ try{media.currentTime=offset}catch{}
+ // Keep play() in the actual tap handler; do not await buffer loading first.
+ const promise=media.play();sound={media,kind};show36()
+ Promise.resolve(promise).then(()=>{
+  if(epoch!==playEpoch||sound?.media!==media)return
+  soundError(appleMobile?'Playing via iPhone audio. Use the device volume buttons if needed.':'')
+ }).catch(()=>{
+  if(epoch!==playEpoch||sound?.media!==media)return
+  sound=null;show36();soundError('Tap Play to retry; check device volume and audio output.')
+ })
+}
 function stop36(){
  if(!sound)return
+ if(sound.media){
+  const {media,kind}=sound;paused37=kind;offset37=media.currentTime||0;sound=null;media.pause();return
+ }
  const {ctx,gain,src,start,kind,offset}=sound,t=ctx.currentTime
  paused37=kind;offset37=(offset+t-start)%src.buffer.duration
  sound=null
@@ -152,15 +192,19 @@ function stop36(){
  src.stop(t+1.85)
 }
 function silence(){
- stop36();show36()
+ playEpoch++;stop36();show36();soundError('')
  const old=engine36
  clearTimeout(close36)
  if(old)close36=setTimeout(()=>{if(!sound&&engine36===old){engine36=null;old.ctx.close().catch(()=>{})}},2100)
 }
 function play36(){
  clearTimeout(close36)
- $('error36').textContent=''
+ soundError('')
  try{
+ // Modern iOS supports the media-playback audio session; older iOS uses
+ // the HTML media element path below. Do not autoplay on load or foreground.
+ try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+ if(appleMobile){playMedia36();return}
  if(!engine36){
  const ctx=new (window.AudioContext||window.webkitAudioContext)(),master=ctx.createGain()
  master.gain.value=+level36.value*.0015;master.connect(ctx.destination)
@@ -179,10 +223,14 @@ function play36(){
  gain.gain.setValueAtTime(0,start);gain.gain.linearRampToValueAtTime(1,start+4)
  const offset=paused37===kind?offset37:0
  src.start(start,offset);sound={ctx,src,gain,start,kind,offset};show36()
- waking.catch(()=>{if(sound?.src===src){silence();$('error36').textContent='Tap Play sound to try again.'}})
- }catch{silence();$('error36').textContent='Audio could not start. Try reopening Study Room.'}
+ const failed=()=>{if(sound?.src===src){silence();soundError('Sound could not start. Tap Play sound to retry.')}}
+ waking.catch(failed)
+ setTimeout(()=>{if(sound?.src===src&&ctx.state!=='running')failed()},1800)
+ ctx.onstatechange=()=>{if(sound?.src===src&&['interrupted','suspended'].includes(ctx.state)){silence();soundError('Sound interrupted. Tap Play to resume.')}}
+ }catch{silence();soundError('Audio could not start. Try reopening Study Room.')}
 }
 level36.oninput=()=>{
+ if(media36){media36.volume=Math.min(1,+level36.value/100);media36.muted=+level36.value===0}
  if(engine36)engine36.master.gain.setTargetAtTime(+level36.value*.0015,engine36.ctx.currentTime,.045)
  remember36()
 }
@@ -190,6 +238,8 @@ scene36.onchange=()=>{remember36();if(sound)play36()}
 toggle36.onclick=()=>{
  if(sound){silence();paused37='';offset37=0;show36()}else play36()
 }
+// Release generated object URLs when the page really closes; keep the cache through bfcache.
+window.addEventListener('pagehide',event=>{if(!event.persisted){if(media36)media36.pause();for(const url of mediaCache.values())URL.revokeObjectURL(url);mediaCache.clear()}})
 show36()
 $('play37').onclick=()=>sound?silence():play36()
 $('level37').oninput=()=>{level36.value=$('level37').value;level36.oninput()}

@@ -130,6 +130,28 @@ function enhance(all,today){
  refreshThemes()
  $('dashboard').append(settings)
 }
+// Resume weekly workbooks from the first unfinished teaching section.
+function resumeWorkbook(doc,x,explicitJump=false){
+ if(x.bonus||!/^\d\/Week_\d+_Revision_Guide\.html$/i.test(x.url))return
+ const selectors=['input[data-complete]','input[data-section]','input.master-tick[data-save]']
+ const ticks=[...doc.querySelectorAll(selectors[x.m])].filter(t=>t.closest('section[id],article[id]'))
+ if(!ticks.length)return
+ const key='@result'+x.m+'-'+x.r,prev=get(key),visited=prev.opened===true||Number(prev.total)>0||ticks.some(t=>t.checked)||Number(prev.attempts)>0
+ // Preserve existing counters and sync this monotonic visit marker with ordinary workbook progress.
+ if(prev.opened!==true)try{ls.setItem(key,JSON.stringify({...prev,opened:true}))}catch(e){if(studyBackup.isQuota(e))studyBackup.storageWarning(true)}
+ // Explicit section links and notebook jumps always win.
+ if(explicitJump||doc.location.hash||!visited)return
+ const rows=ticks.map(t=>({t,section:t.closest('section[id],article[id]')}))
+ // The introduction is the initial landing page, not a mandatory return stop.
+ const first=rows[0],intro=/^start here\b/i.test(first.section.querySelector('h2,h3')?.textContent.trim()||'')
+ const eligible=rows.filter((_,i)=>!intro||i!==0)
+ const target=(eligible.find(r=>!r.t.checked)||eligible.at(-1)||first).section
+ const nav=[...doc.querySelectorAll('aside nav a[href^="#"]')].find(a=>a.getAttribute('href')==='#'+target.id)
+ if(nav)nav.click()
+ else doc.defaultView.location.hash=target.id
+ // Some weekly layouts display all lessons. Respect the section selection and scroll it into view.
+ doc.defaultView.requestAnimationFrame(()=>{if(!target.hidden&&$('reader').open&&$('book').contentDocument===doc&&doc.location.hash==='#'+target.id)target.scrollIntoView({block:'start',behavior:'instant'})})
+}
 // Derive the Ethics aggregate from saved question identities, not ephemeral
 // button colours. Latest independent answers remain distinct from first
 // recorded answers and assisted activity. Legacy first-only records are
@@ -138,12 +160,12 @@ function workbookResultStats(m,r,previous={},history=null){
  if(m!==2)return previous
  const week=r+1,late=r>=9,events=history||mastery2.history(),byQuestion=new Map()
  const getRow=id=>{if(!byQuestion.has(id))byQuestion.set(id,{seen:false,first:null,latest:null,assisted:0,legacyKnown:false,legacyUnknown:false});return byQuestion.get(id)}
- const identity=late?new RegExp('^workbook-mcq/2/'+week+'/lesson/([0-9]+)/item/([0-9]+)$'):new RegExp('^ethics-workbook/'+week+'/case/([0-9]+)/field/([0-9]+)$')
+ const identity=late?new RegExp('^workbook-mcq/2/'+week+'/lesson/([0-9]+)/item/([0-9]+)$'):new RegExp('^ethics-workbook/'+week+'/(case|coverage)/([0-9]+)/(?:field|item)/([0-9]+)$')
  for(const h of events){
   if(h.m!==2||h.r!==r||h.attempted===false||!h.verified||!mastery2.validEvidence(h))continue
   const match=identity.exec(String(h.canonical||h.key||''))
   if(!match)continue
-  const row=getRow(match[1]+'/'+match[2]);row.seen=true
+  const row=getRow(late?match[1]+'/'+match[2]:(match[1]==='coverage'?'coverage/':'')+match[2]+'/'+match[3]);row.seen=true
   if(h.help){row.assisted++;continue}
   if(row.first===null)row.first=!!h.ok
   row.latest=!!h.ok
@@ -165,12 +187,12 @@ function workbookResultStats(m,r,previous={},history=null){
  }else{
   const legacy=get('surrey-ethics-workbook-3:'+week),byLegacy=new Map()
   for(const [k,v] of Object.entries(legacy.first||{})){
-   const match=/^F?([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v!=='boolean')continue
-   const id=match[1]+'/'+match[2],row=byLegacy.get(id)||{first:[],current:[]};row.first.push(v);byLegacy.set(id,row)
+   const match=/^([FC]?)([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v!=='boolean')continue
+   const id=(match[1]==='C'?'coverage/':'')+match[2]+'/'+match[3],row=byLegacy.get(id)||{first:[],current:[]};row.first.push(v);byLegacy.set(id,row)
   }
   for(const [k,v] of Object.entries(legacy.q||{})){
-   const match=/^F?([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v?.ok!=='boolean')continue
-   const id=match[1]+'/'+match[2],row=byLegacy.get(id)||{first:[],current:[]};row.current.push(v.ok);byLegacy.set(id,row)
+   const match=/^([FC]?)([0-9]+)_([0-9]+)$/.exec(k);if(!match||typeof v?.ok!=='boolean')continue
+   const id=(match[1]==='C'?'coverage/':'')+match[2]+'/'+match[3],row=byLegacy.get(id)||{first:[],current:[]};row.current.push(v.ok);byLegacy.set(id,row)
   }
   for(const [id,v] of byLegacy){
    const row=getRow(id)
@@ -218,7 +240,8 @@ function initSpace(){
  pipHelp.attach(doc,x)
  attachPip(doc,x)
  $('notes64').onclick=()=>studyTools.notebook()
- studyTools.attach(doc,x)
+ const explicitJump=studyTools.attach(doc,x)
+ resumeWorkbook(doc,x,explicitJump)
  workbookObjectives.attach(doc,x)
  workbookFocus.attach(doc,x)
  paper98.attach(doc,x)

@@ -137,7 +137,9 @@ const studyBackup=(()=>{
  function validCV(v,k){
   if(!object(v))return false
   const name=k.slice('cv-study-3:'.length),m=name.match(/^([0-9]+)-([0-9]+)(?:-|$)/)
-  let n=m?5:Infinity
+  const coverage=/^(\d+)-(\d+)(?:-pixels)?-coverage-v1$/.exec(name)
+  if(coverage&&(+coverage[1]>=cvCases.length||+coverage[2]>=cvCases[+coverage[1]]||!Array.isArray(v.order)||v.order.length<3||v.order.length>24))return false
+  let n=coverage?v.order.length:m?5:Infinity
   const tuple=t=>Array.isArray(t)&&t.length===3&&integers(t,1000)&&t[0]<cvCases.length&&t[1]<cvCases[t[0]]&&t[2]<8
   if(v.bank!=null&&(!Array.isArray(v.bank)||!v.bank.every(tuple)||name==='exam'&&v.bank.length<21))return false
   if(name==='exam'&&v.bank)n=v.bank.length
@@ -151,7 +153,7 @@ const studyBackup=(()=>{
  function validEthics(v,k){
   const w=Number(k.slice('surrey-ethics-workbook-3:'.length)),limit=ethCases[w]||100
   if(!object(v))return false
-  if(!optional(v.q,x=>map(x,q=>object(q)&&count(q.j)&&q.j<limit&&bool(q.ok)&&integers(q.order,limit)&&q.order.length===4&&new Set(q.order).size===4&&q.order.includes(q.j)&&optional(q.calibrationVersion,count)&&optional(q.calibrationPool,a=>integers(a,limit)&&a.length===3))))return false
+  if(!optional(v.q,x=>map(x,(q,id)=>{const c=/^C(\d+)_(\d+)$/.exec(id);if(c)return +c[1]<limit&&+c[2]<24&&object(q)&&count(q.j)&&q.j<3&&bool(q.ok)&&permutation(q.order,3)&&q.coverageVersion===1;return object(q)&&count(q.j)&&q.j<limit&&bool(q.ok)&&integers(q.order,limit)&&q.order.length===4&&new Set(q.order).size===4&&q.order.includes(q.j)&&optional(q.calibrationVersion,count)&&optional(q.calibrationPool,a=>integers(a,limit)&&a.length===3)})))return false
   if(!optional(v.first,x=>map(x,bool)))return false
   return Object.entries(v).every(([f,x])=>/^(?:text|rate)\d/.test(f)?optional(x,text):/^flag\d/.test(f)?optional(x,bool):true)
  }
@@ -178,7 +180,7 @@ const studyBackup=(()=>{
   else if(k==='@mastery2/legacy')check=v=>object(v)&&v.version===2&&count(v.earned)&&strings(v.completed)&&count(v.at)
   else if(k.startsWith('@mastery2/mock/'))check=v=>object(v)&&date(v.day)&&number(v.minutes)&&v.minutes>0&&text(v.modules)&&['attempted','total','objectiveCorrect','objectiveTotal','writtenPoints','writtenTotal'].every(x=>count(v[x]))&&optional(v.configuredMinutes,number)&&optional(v.elapsedSeconds,count)&&optional(v.reviewedAt,count)&&v.attempted<=v.total&&v.objectiveCorrect<=v.objectiveTotal&&v.writtenPoints<=v.writtenTotal&&['objectiveAvailable','writtenAvailable','blank'].every(x=>optional(v[x],count))&&optional(v.weaknesses,a=>Array.isArray(a)&&a.every(w=>object(w)&&[0,1,2].includes(w.m)&&count(w.r)&&count(w.lost)&&count(w.available)&&w.lost<=w.available))
   else if(k.startsWith('@mastery2/issue/'))check=v=>object(v)&&text(v.issue)&&date(v.day)
-  else if(k.startsWith('@result'))check=v=>object(v)&&['done','total','right','attempts','firstRight','firstAttempts','assisted','legacyUnknown','legacyKnown'].every(x=>optional(v[x],count))
+  else if(k.startsWith('@result'))check=v=>object(v)&&['done','total','right','attempts','firstRight','firstAttempts','assisted','legacyUnknown','legacyKnown'].every(x=>optional(v[x],count))&&optional(v.opened,bool)
   else if(k.startsWith('@lab44/'))check=v=>object(v)&&optional(v.stage,x=>count(x)&&x<=4)&&['n','tries','last','due','marks'].every(x=>optional(v[x],number))&&optional(v.miss,bool)
   else if(k.startsWith('@bite/')||k.startsWith('recall53/'))check=v=>object(v)&&count(v.id)&&count(v.at)&&bool(v.ok)&&optional(v.day,count)
   else if(k.startsWith('quickRotation/'))check=v=>integers(v,640)
@@ -194,7 +196,7 @@ const studyBackup=(()=>{
   else if(k.startsWith('surrey-ethics-workbook-3:'))check=v=>validEthics(v,k)
   else if(k.startsWith('fml-mcq-1-')){
    const week=Number(k.slice('fml-mcq-1-'.length)),topics=fmlTopics[week]||100,reviews=fmlReviews[week]||100
-   check=v=>map(v,state=>object(state)&&Array.isArray(state.items)&&state.items.every(item=>object(item)&&count(item.j)&&item.j<(state.exam26?reviews:topics)&&count(item.correct)&&item.correct<3&&permutation(item.order,3)&&optional(item.pick,x=>count(x)&&x<3)&&optional(item.reverse,bool)&&optional(item.slot30,count))&&optional(state.passed,bool)&&optional(state.exam26,bool))
+   check=v=>map(v,state=>object(state)&&Array.isArray(state.items)&&state.items.every(item=>object(item)&&count(item.j)&&item.j<(state.exam26?reviews:topics)&&count(item.correct)&&item.correct<3&&permutation(item.order,3)&&optional(item.pick,x=>count(x)&&x<3)&&optional(item.reverse,bool)&&optional(item.slot30,count)&&optional(item.coverage,bool)&&(!item.coverage||!state.exam26&&item.correct===0))&&optional(state.passed,bool)&&optional(state.exam26,bool))
   }
   if(!check)return
   let v
